@@ -4,13 +4,10 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const script=name=>readFileSync('dist/unpacked/'+name+'.js','utf8');
-const edge=runInNewContext(script('glow')+'\nthemeEdge');
-test('vivid corners influence their own edge without changing neutral colors',()=>{
-  const values=new Float32Array(64).fill(.25);
-  for(const i of [8,15]) values.set([.75,0,0,1],4*i);
-  assert.deepEqual([...edge(values,0)],[.25,.25,.25]);
-  const [r,g,b]=edge(values,8);
-  assert.ok(r>.55 && g<.1 && b===g);
+test('zone counts default to High and reject unsupported settings',()=>{
+  const normalize=runInNewContext(script('preferences')+'\nnormalizeLight');
+  for(const zones of [12,16,32,64,128]) assert.equal(normalize({zones}).zones,zones);
+  for(const zones of [0,28,undefined,'64',129]) assert.equal(normalize({zones}).zones,32);
 });
 
 function writer(field="sidebar"){
@@ -18,16 +15,18 @@ function writer(field="sidebar"){
   const event={addListener(){}};
   const browser={
     runtime:{onConnect:{addListener(fn){connect=fn}}},
-    tabs:{onActivated:event,onRemoved:event,query:async()=>[{id:1}]},
+    tabs:{onActivated:event,onRemoved:event,query:async()=>[{id:1,width:800,height:900}]},
+    windows:{get:async()=>({width:1000,height:1000})},
     theme:{onUpdated:event,getCurrent:async()=>actual,update:async(_,theme)=>{actual=theme}}
   };
   runInNewContext(script('theme'),{browser});
   connect({name:'video-edges',sender:{frameId:0,tab:{id:1,windowId:2}},
     onDisconnect:event,onMessage:{addListener(fn){send=fn}}});
   return async(rgb,brightness=100)=>{
-    send([0,0,1,...rgb,brightness]);
+    send({rgb:rgb.length===3?Array(8).fill([0,0,1]).concat(Array(8).fill(rgb)).flat():rgb,
+      brightness,bounds:[0,1,0,1]});
     await new Promise(resolve=>setImmediate(resolve));
-    return actual.colors[field];
+    return field==="images"?actual.images:actual.colors[field];
   };
 }
 test('dark red and blue stay faithful, bright red retains hue',async()=>{
@@ -55,4 +54,17 @@ test('address bar lets the gradient through and uses the toolbar color on focus'
   assert.equal(await writer('toolbar_field')(right),'rgba(0,0,0,0.12)');
   assert.equal(await writer('toolbar_field_focus')(right),await writer('toolbar')(right));
   assert.equal(await writer('toolbar_field_text_focus')(right),'#ffffff');
+});
+test('dark upper right stays independent of a bright middle sidebar',async()=>{
+  const write=writer('images');
+  for(const n of [3,4,8,16,32]){
+    const colors=Array.from({length:2*n},(_,i)=>i===n-1||i===n?[0,0,0]:i<n?[0,0,1]:[1,0,0]);
+    const images=await write(colors.flat());
+    const top=images.theme_frame['linear-gradient'];
+    const side=images.additional_backgrounds[0]['linear-gradient'];
+    assert.equal(top.match(/#/g).length,n+1);
+    assert.equal(side.match(/#/g).length,n);
+    assert.match(top,/#000000 80.00%, transparent/);
+    assert.match(side,/^180deg, #000000 [^,]+, #eb0000/);
+  }
 });

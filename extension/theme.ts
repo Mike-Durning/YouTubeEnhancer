@@ -7,7 +7,9 @@
     queue=queue.then(fn).catch(error=>console.warn("Window tint unavailable",error));
   };
   const initial=(theme:any)=>theme.colors===null && theme.images===null && theme.properties===null;
-  const gradient=(theme:any)=>theme?.images?.theme_frame?.["linear-gradient"];
+  type Palette={rgb:number[];brightness:number;bounds:number[]};
+  const gradient=(theme:any)=>JSON.stringify([theme?.images?.theme_frame?.["linear-gradient"],
+    theme?.images?.additional_backgrounds?.[0]?.["linear-gradient"]]);
   function release(lease:Lease){
     if(lease.closed) return;
     lease.closed=true;
@@ -39,7 +41,22 @@
     }
     return "#"+rgb.map(v=>Math.round(v*scale*255).toString(16).padStart(2,"0")).join("");
   }
-  async function tint(lease:Lease,values:number[]){
+  function layers({rgb,brightness,bounds}:Palette,width:number,height:number){
+    const n=rgb.length/6;
+    const stops:string[]=[];
+    for(let i=0;i<rgb.length;i+=3) stops.push(stopColor(rgb.slice(i,i+3),brightness));
+    const [x,w,y,h]=bounds;
+    const line=(start:number,offset:number,length:number)=>stops.slice(start,start+n)
+      .map((color,i)=>color+" "+((offset+length*(i+.5)/n)*100).toFixed(2)+"%").join(", ");
+    // Nightly paints both surfaces on one background. Fade the top layer out
+    // at the content boundary to expose the vertical layer underneath.
+    const end=(width*100).toFixed(2);
+    const across="90deg, "+line(0,x*width,w*width)+", "+stops[n-1]+" "+end+"%, transparent "+(width*100+Math.min(2,50*(1-width))).toFixed(2)+"%";
+    const down="180deg, "+line(n,1-height+y*height,h*height);
+    return {images:{theme_frame:{"linear-gradient":across},additional_backgrounds:[{"linear-gradient":down}]},
+      top:stops[Math.floor(n/2)],right:stops[n+Math.floor(n/2)]};
+  }
+  async function tint(lease:Lease,values:Palette){
     if(lease.closed) return;
     const {windowId,tabId}=lease;
     const [tab]=await browser.tabs.query({windowId,active:true});
@@ -49,14 +66,18 @@
        (lease.gradient ? gradient(actual)!==lease.gradient : !initial(actual))) {
       return release(lease);
     }
-    const top=stopColor(values.slice(0,3),values[6]), right=stopColor(values.slice(3,6),values[6]);
-    const next="90deg, "+top+" 58%, "+right+" 82%";
+    const win=await browser.windows.get(windowId);
+    if(lease.closed) return;
+    const width=Math.min(1,tab.width/win.width),height=Math.min(1,tab.height/win.height);
+    if(!(width>0 && height>0)) return;
+    const {images,top,right}=layers(values,width,height);
+    const next=gradient({images});
     if(next===lease.gradient) return;
     const previous=lease.gradient;
     lease.gradient=next;
     try {
       await browser.theme.update(windowId,{
-        images:{theme_frame:{"linear-gradient":next}},
+        images,
         colors:{frame:top,frame_inactive:top,tab_background_text:"#ffffff",toolbar:top,toolbar_text:"#ffffff",
           icons:"#ffffff",sidebar:right,sidebar_text:"#ffffff",tab_selected:"#252532",
           tab_text:"#ffffff",
@@ -80,9 +101,14 @@
     const lease:Lease={windowId:tab.windowId,tabId:tab.id,port,closed:false};
     leases.set(tab.windowId,lease);
     port.onDisconnect.addListener(()=>release(lease));
-    port.onMessage.addListener((rgb:number[])=>{
-      if(Array.isArray(rgb) && rgb.length===7 && rgb[6]>=20 && rgb[6]<=150 && rgb.slice(0,6).every(x=>Number.isFinite(x)&&x>=0&&x<=1.5))
-        enqueue(()=>tint(lease,rgb));
+    port.onMessage.addListener((data:Palette)=>{
+      if(!data) return;
+      const {rgb,brightness,bounds}=data;
+      if(Array.isArray(rgb) && [18,24,48,96,192].includes(rgb.length) &&
+         Number.isFinite(brightness) && brightness>=20 && brightness<=150 &&
+         Array.isArray(bounds) && bounds.length===4 && bounds.every(x=>Number.isFinite(x)&&Math.abs(x)<=4) &&
+         rgb.every(x=>Number.isFinite(x)&&x>=0&&x<=1.5))
+        enqueue(()=>tint(lease,data));
     });
   });
   browser.tabs.onActivated.addListener(({windowId,tabId})=>{

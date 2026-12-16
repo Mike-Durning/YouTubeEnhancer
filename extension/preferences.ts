@@ -4,7 +4,7 @@ const lightDefaults={
   brightness:100, saturation:100, spread:100, blur:40, smoothing:50, fps:15,
   top:true, right:true, bottom:true, left:true, theme:true, intensity:100,
   edgeSize:8, fadeStart:0, fadeCurve:100, contrast:100, flicker:50, blending:0,
-  resolution:25, energy:false, bars:false, themeSaturation:100, themeBrightness:100
+  zones:32,resolution:25, energy:false, bars:false, themeSaturation:100, themeBrightness:100
 };
 type LightOptions=typeof lightDefaults;
 type LightKey=keyof LightOptions;
@@ -12,7 +12,7 @@ const lightLimits={
   brightness:[0,180], saturation:[0,200], spread:[10,250], blur:[0,100],
   smoothing:[0,100], fps:[5,60], intensity:[0,150],
   edgeSize:[1,30], fadeStart:[0,90], fadeCurve:[25,300], contrast:[0,200],
-  flicker:[0,100], blending:[0,100], resolution:[10,100],
+  flicker:[0,100], blending:[0,100], zones:[12,128],resolution:[10,100],
   themeSaturation:[0,200], themeBrightness:[20,150]
 };
 function normalizeLight(input:Partial<LightOptions>):LightOptions {
@@ -22,6 +22,7 @@ function normalizeLight(input:Partial<LightOptions>):LightOptions {
     if(typeof value!==typeof result[name]) continue;
     if(typeof value==="boolean") Object.assign(result,{[name]:value});
     else if(typeof value==="number" && Number.isFinite(value)){
+      if(name==="zones" && ![12,16,32,64,128].includes(value)) continue;
       const [min,max]=lightLimits[name as keyof typeof lightLimits];
       Object.assign(result,{[name]:Math.max(min,Math.min(max,Math.round(value)))});
     }

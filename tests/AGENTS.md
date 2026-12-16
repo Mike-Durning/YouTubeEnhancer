@@ -4,4 +4,4 @@ The GPU check distinguishes a second window gaining focus from switching tabs wi
 --popup uses a test-only XPI in target to open the packaged settings document while a live player stays visible.
 Run node --test tests/updates.test.mjs after packaging to check popup release comparisons without hitting GitHub.
 The GPU test also forces stale inline video dimensions while paused and checks the picture against the canvas bounds.
-Run node --test tests/theme.test.mjs after packaging to check edge weighting and theme contrast.
+Run node --test tests/theme.test.mjs after packaging to check zone normalization, layered gradients and theme contrast.

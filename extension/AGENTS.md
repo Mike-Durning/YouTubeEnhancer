@@ -1,9 +1,9 @@
 Inherits ../AGENTS.md. watch.ts owns navigation and startup lifetime. quality.ts adapts page values to the Wasm ABI. Scope layout changes to watch pages and run tests/firefox.py.
 Keep responsive sizing in watch.css. Verify resizing in both directions without moving or hiding secondary content.
-lighting.ts owns video lifetime. glow.ts owns WebGPU resources. xtask embeds edges.wgsl into glow.js. Preserve the shared 32-segment ordering and WebGPU-only behavior. theme.ts is the sole native theme writer. Preserve the empty-theme guard and per-window release checks. Verify native rendering after removal.
+lighting.ts owns video lifetime. glow.ts owns WebGPU resources. xtask embeds edges.wgsl into glow.js. Preserve the packed top/right/bottom/left ordering and WebGPU-only behavior. theme.ts is the sole native theme writer. Preserve the empty-theme guard and per-window release checks. Verify native rendering after removal.
 Window blur must not release the tint or stop the GPU. Use tab and player visibility.
 preferences.ts owns defaults and normalization. popup.ts is the local settings writer. Verify the action on a non-YouTube page and run the --popup test after changing the contract.
 Keep the Gecko ID and GitHub latest update URL stable across releases. Review crates/xtask/src/release.rs for matching validation.
-Keep palette history before the fine edge samples so CPU readback remains bounded. updates.ts checks metadata only. Keep version comparisons aligned with xtask.
+Keep both 128-entry palettes before the fine edge samples so CPU readback remains bounded. updates.ts checks metadata only. Keep version comparisons aligned with xtask.
 Keep --ye-aspect and the glow canvas in place before measuring the standard player in glow.ts.
-Keep themeEdge on the shared smoothed palette and enforce white text contrast after brightness adjustments in theme.ts.
+Read only active zones from the shared smoothed palette and enforce white text contrast after brightness adjustments in theme.ts.

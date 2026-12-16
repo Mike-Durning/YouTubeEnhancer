@@ -74,3 +74,5 @@ footer{gap:8px;padding-top:6px}
 #check-update{font-size:12px;padding-inline:0}
 #updates{font-size:12px;line-height:1.45;color:#d7d3e0}
 #updates a{color:#cbb4ff}
+#zones{flex:0 0 174px}
+#zoneHint{display:block;margin:0 0 9px}

@@ -55,12 +55,14 @@
         },20000);
       }
       const tint=rgb.map((value,i)=>{
-        const start=i<3?0:3;
+        const start=i-i%3;
         const gray=rgb[start]*.2126+rgb[start+1]*.7152+rgb[start+2]*.0722;
         const color=gray+(value-gray)*options.themeSaturation/100;
         return Math.max(0,Math.min(1.5,color*options.intensity/100));
       });
-      session.port.postMessage([...tint,options.themeBrightness]);
+      const rect=session.video.getBoundingClientRect();
+      session.port.postMessage({rgb:tint,brightness:options.themeBrightness,
+        bounds:[rect.left/innerWidth,rect.width/innerWidth,(rect.top+scrollY)/innerHeight,rect.height/innerHeight]});
     } catch {session.blocked=true;clearInterval(session.keepAlive)}
   }
 
@@ -99,7 +101,7 @@
     if(!current) {
       const session:Session={video,id,frame:0,last:-1000};
       current=session;
-      createGlow(options,reason=>fail(session,reason)).then(glow=>{
+      createGlow(options,rgb=>publish(session,rgb),reason=>fail(session,reason)).then(glow=>{
         if(session!==current) return glow.close();
         session.glow=glow;
         glow.configure(options);
@@ -119,7 +121,7 @@
       try {
         if(session.glow!.isSaving() ? now-session.last>=500 : due!(now-session.last,options.fps)){
           session.last=now;
-          session.glow!.draw(video,session.blocked || !options.theme || !options.intensity ? undefined : rgb=>publish(session,rgb));
+          session.glow!.draw(video,!session.blocked && options.theme && !!options.intensity);
         }
         session.frame=video.requestVideoFrameCallback(frame);
       } catch(error){fail(session,error)}
@@ -150,6 +152,7 @@
     const session=current;
     if(!session) return;
     try {
+      if(next.zones!==prev.zones) session.palette=undefined;
       session.glow?.configure(next);
       if(!next.theme || !next.intensity) disconnectTint(session);
       else if(session.palette && (next.theme!==prev.theme || next.intensity!==prev.intensity ||

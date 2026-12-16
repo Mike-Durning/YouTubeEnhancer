@@ -33,6 +33,10 @@
       if(typeof value==="boolean") input.checked=value;
       else {
         input.value=String(value);
+        if(key==="zones"){
+          get("zoneHint").textContent=(value/4)+" per edge · Page glow and Firefox theme";
+          continue;
+        }
         const display=value+(key==="fps"?" fps":"%");
         input.setAttribute("aria-valuetext",display);
         get(key+"-value").textContent=display;
@@ -42,6 +46,12 @@
     for(const [key,id] of Object.entries(sides)) get(id).hidden=!next[key as LightKey];
     get("theme").closest("label")!.title="Uses Firefox’s default theme";
     document.querySelector<HTMLElement>(".scene")!.style.filter=`contrast(${next.contrast}%)`;
+    const count=next.zones/4;
+    const sample=Array.from({length:count},(_,i)=>{
+      const t=(i+.5)/count;
+      return "hsl("+Math.round(229+146*t)+" 85% "+Math.round(65+12*Math.cos(t*12))+"%) "+(100*t)+"%";
+    });
+    get("north").style.background="linear-gradient(90deg,"+sample.join(",")+")";
     const style=document.documentElement.style;
     style.setProperty("--power",String(next.brightness/180));
     style.setProperty("--sat",next.saturation+"%");
@@ -129,7 +139,7 @@
       const [tab]=await browser.tabs.query({active:true,currentWindow:true});
       const data=await browser.tabs.sendMessage(tab.id,"light-stats");
       if(data?.width) text=[data.paused?"Paused":data.fps+" glow fps",data.width+" × "+data.height+" px",
-        data.saving?"Power saving":"WebGPU"].join("  ·  ");
+        data.zones+" zones",data.saving?"Power saving":"WebGPU"].join("  ·  ");
       else if(data?.available===false) text="WebGPU lighting unavailable";
     } catch {}
     get("stats").textContent=text;
@@ -145,7 +155,7 @@
   controls.addEventListener("input",event=>{
     const input=event.target as HTMLInputElement;
     refresh();
-    save({[input.id]:input.type==="checkbox"?input.checked:input.valueAsNumber});
+    save({[input.id]:input.type==="checkbox"?input.checked:Number(input.value)});
   });
   reset.addEventListener("click",()=>{refresh();save({...lightDefaults})});
   browser.storage.local.get({...lightDefaults,presets:[]}).then((saved:LightOptions & {presets:Preset[]})=>{

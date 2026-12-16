@@ -1,21 +1,6 @@
 // One GPU session per visible video. No pixel data is read from the canvas.
 declare const edgeShader:string;
-// Keep neutral scenes neutral. Give colorful segments more influence without
-// letting a single bright HUD element decide the entire edge.
-function themeEdge(values:Float32Array,start:number) {
-  const rgb=[0,0,0];
-  let total=0;
-  for(let i=start;i<start+8;i++){
-    const base=i*4;
-    const r=values[base],g=values[base+1],b=values[base+2];
-    const chroma=Math.max(r,g,b)-Math.min(r,g,b);
-    const weight=1+8*chroma;
-    for(let j=0;j<3;j++) rgb[j]+=values[base+j]*weight;
-    total+=weight;
-  }
-  return rgb.map(value=>value/total);
-}
-async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
+async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fail: (error:unknown)=>void) {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw Error("No WebGPU adapter");
   const device = await adapter.requestDevice();
@@ -44,9 +29,9 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
         fragment:{module,entryPoint:"glow",targets:[{format}]}})
     ]);
     const sampler = device.createSampler({magFilter:"linear",minFilter:"linear"});
-    const colors = device.createBuffer({size:17408,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
-    const box = device.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-    const staging = device.createBuffer({size:512,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+    const colors = device.createBuffer({size:20480,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+    const box = device.createBuffer({size:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    const staging = device.createBuffer({size:2048,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
     const paintGroup = device.createBindGroup({layout:paint.getBindGroupLayout(0),entries:[
       {binding:3,resource:{buffer:colors}}, {binding:4,resource:{buffer:box}}
     ]});
@@ -55,8 +40,9 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
     const timestamps:number[]=[];
     function stats(){
       const now=performance.now();
-      return {fps:timestamps.filter(t=>t>now-1000).length,width:canvas.width,height:canvas.height,saving};
+      return {zones:paletteZones,fps:timestamps.filter(t=>t>now-1000).length,width:canvas.width,height:canvas.height,saving};
     }
+    let paletteZones=0, refresh=false;
     let pending=false, lastRead=-Infinity;
     let observed:HTMLVideoElement | undefined;
     const resize = new ResizeObserver(()=>{
@@ -68,7 +54,7 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
     function freeze(){
       if(!closed && observed?.paused && !observed.ended && !observed.seeking &&
          observed.readyState>=2 && canvas.isConnected && !document.hidden){
-        try { draw(observed,undefined,true) } catch(error) { fail(error) }
+        try { draw(observed,false,true) } catch(error) { fail(error) }
       }
     }
     cleanup=()=>{
@@ -77,7 +63,7 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
       observed?.removeEventListener("seeked",freeze);
       observed?.style.removeProperty("--ye-aspect");
     };
-    function draw(video:HTMLVideoElement, publish?: (palette:number[])=>void, capture=false) {
+    function draw(video:HTMLVideoElement, publish=false, capture=false) {
       const player=video.closest<HTMLElement>("#movie_player");
       if(!player || !video.videoWidth || !video.videoHeight) return;
       const ratio=String(video.videoWidth/video.videoHeight);
@@ -101,10 +87,12 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
         options.brightness/100, options.saturation/100, options.spread/100, options.blur/100,
         +options.top,+options.right,+options.bottom,+options.left,
         options.smoothing/100,options.flicker/100,options.blending/100,+options.bars,
-        options.edgeSize/100,options.fadeStart/100,options.fadeCurve/100,options.contrast/100
+        options.edgeSize/100,options.fadeStart/100,options.fadeCurve/100,options.contrast/100,
+        options.zones/4,+(paletteZones!==options.zones),0,0
       ]));
       const commands=device.createCommandEncoder();
       if(!video.paused || capture){
+        paletteZones=options.zones;
         // External textures expire at the task boundary. Submit synchronously.
         const input=device.createBindGroup({layout:compute.getBindGroupLayout(0),entries:[
           {binding:0,resource:device.importExternalTexture({source:video})},
@@ -123,8 +111,15 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
       render.setBindGroup(0,paintGroup);
       render.draw(3);
       render.end();
-      const read=(publish || options.energy) && !pending && !video.paused && performance.now()-lastRead>=(publish?125:250);
-      if(read) commands.copyBufferToBuffer(colors,0,staging,0,options.energy?512:256);
+      const zones=options.zones;
+      const bytes=zones*(options.energy?16:8);
+      const read=!pending && (refresh || (!video.paused && (publish || options.energy) &&
+        performance.now()-lastRead>=(publish?125:250)));
+      const preview=refresh && read;
+      if(read){
+        refresh=false;
+        commands.copyBufferToBuffer(colors,0,staging,0,bytes);
+      }
       device.queue.submit([commands.finish()]);
       const now=performance.now();
       timestamps.push(now);
@@ -134,24 +129,38 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
       lastRead=performance.now();
       staging.mapAsync(GPUMapMode.READ).then(()=>{
         if(closed) return;
-        const values=new Float32Array(staging.getMappedRange());
-        if(options.energy && values.length===128){
+        const values=new Float32Array(staging.getMappedRange(0,bytes));
+        if(options.energy && bytes===zones*16 && zones===options.zones){
           if(!reference || values.some((v,i)=>Math.abs(v-reference![i])>0.015)){
             reference=values.slice();
             stillSince=now;
           }
           saving=now-stillSince>2000;
         }
-        const palette=publish ? [...themeEdge(values,0),...themeEdge(values,8)] : undefined;
+        const palette:number[]=[];
+        if((publish || preview) && zones===options.zones){
+          for(let i=0;i<zones*2;i+=4) palette.push(values[i],values[i+1],values[i+2]);
+        }
         staging.unmap();
-        if(palette && !video.paused && !video.ended && !document.hidden) publish?.(palette);
-      }).catch(error=>{if(!closed)fail(error)}).finally(()=>{pending=false});
+        if(palette.length && (!video.paused || preview) && !video.ended && !document.hidden)
+          onPalette(palette);
+      }).catch(error=>{if(!closed)fail(error)}).finally(()=>{
+        pending=false;
+        if(!closed && refresh && observed?.paused) freeze();
+      });
     }
     function configure(next:LightOptions){
+      const changed=next.zones!==options.zones;
       options=next;
       saving=false;
       reference=undefined;
-      if(observed?.paused && !closed && canvas.isConnected) draw(observed);
+      if(changed){
+        lastRead=-Infinity;
+        if(observed?.paused && !closed && canvas.isConnected){
+          refresh=true;
+          freeze();
+        }
+      } else if(observed?.paused && !closed && canvas.isConnected) draw(observed);
     }
     return {draw,close,configure,stats,isSaving:()=>saving};
   } catch(error){close();throw error}
