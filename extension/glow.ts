@@ -29,7 +29,7 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
         fragment:{module,entryPoint:"glow",targets:[{format}]}})
     ]);
     const sampler = device.createSampler({magFilter:"linear",minFilter:"linear"});
-    const colors = device.createBuffer({size:1024,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+    const colors = device.createBuffer({size:17408,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
     const box = device.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     const staging = device.createBuffer({size:512,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
     const paintGroup = device.createBindGroup({layout:paint.getBindGroupLayout(0),entries:[

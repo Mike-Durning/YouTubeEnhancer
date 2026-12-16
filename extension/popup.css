@@ -69,3 +69,8 @@ small{color:#bdb7ce;display:block;margin-bottom:6px}
 
 #sides input:hover+span{border-color:#d6bcff}
 #reset:hover{color:white}
+footer{gap:8px;padding-top:6px}
+#status{flex:1}
+#check-update{font-size:12px;padding-inline:0}
+#updates{font-size:12px;line-height:1.45;color:#d7d3e0}
+#updates a{color:#cbb4ff}

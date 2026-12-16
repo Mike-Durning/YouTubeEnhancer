@@ -15,7 +15,7 @@ use std::{
     process::Command,
 };
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
-const FILES: [&str; 13] = [
+const FILES: [&str; 14] = [
     "manifest.json",
     "watch.css",
     "quality.js",
@@ -25,6 +25,7 @@ const FILES: [&str; 13] = [
     "theme.js",
     "preferences.js",
     "popup.js",
+    "updates.js",
     "popup.html",
     "popup.css",
     "light.svg",
@@ -107,6 +108,7 @@ fn main() -> std::io::Result<()> {
             "theme",
             "preferences",
             "popup",
+            "updates",
         ] {
             compile(name, dir);
         }

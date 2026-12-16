@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="popup.css">
 <script defer src="preferences.js"></script>
 <script defer src="popup.js"></script>
+<script defer src="updates.js"></script>
 </head>
 <body>
 <header><img src="light.svg" width="26" alt=""><h1>Ambient light</h1><button id="reset" disabled>Reset</button></header>
@@ -58,5 +59,6 @@
   </div>
 </fieldset>
 </form>
-<footer><span id="status" role="status">Loading…</span><span>YouTubeEnhancer</span></footer>
+<footer><span id="status" role="status">Loading…</span><span id="version"></span><button id="check-update">Check for updates</button></footer>
+<div id="updates" role="status" hidden><span></span> <a hidden target="_blank" rel="noreferrer">Release notes</a></div>
 </body></html>

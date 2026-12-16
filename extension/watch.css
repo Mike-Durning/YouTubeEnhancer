@@ -31,6 +31,16 @@ html[ye-watch]:not(:fullscreen) {
     box-sizing: border-box !important;
   }
   & ytd-watch-flexy:not([theater]):not([fullscreen]) #primary {
+    /* Transfer YouTube's primary gutters to the text below the player. */
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+    & #below {
+      margin-inline: 16px !important;
+      width: auto !important;
+    }
+    & :is(#player, #player-container-outer, #player-container-inner, #movie_player, ytd-player, #ytd-player) {
+      border-radius: 0 !important;
+    }
     flex-grow: 1 !important;
     min-width: 0 !important;
     max-width: none !important;
@@ -59,7 +69,8 @@ html[ye-watch]:not(:fullscreen) {
   html[ye-watch] ytd-app #masthead-container { transition: none !important; }
 }
 
-/* The frame stays transparent. Only the surrounding margins receive light. */
+/* The canvas extends a texel behind the picture to avoid a dark sampling seam. */
+#movie_player:has(> #ye-glow) .html5-video-container { z-index: 1; }
 #ye-glow {
   display: block !important;
   position: absolute !important;
@@ -67,6 +78,6 @@ html[ye-watch]:not(:fullscreen) {
   width: 100% !important;
   height: 100% !important;
   pointer-events: none !important;
-  z-index: 1;
+  z-index: 0;
 }
 html:not([ye-watch]) #ye-glow, [theater] #ye-glow, :fullscreen #ye-glow { display:none !important; }

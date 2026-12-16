@@ -1,5 +1,5 @@
 // Eight segments per side, in screen order: top, right, bottom, left.
-struct Palette { colors: array<vec4f,32>, previous:array<vec4f,32> }
+struct Palette { colors: array<vec4f,32>, previous:array<vec4f,32>, rim:array<vec4f,1024> }
 @group(0) @binding(0) var movie: texture_external;
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var<storage,read_write> history: Palette;
@@ -39,6 +39,13 @@ fn sampleEdges(@builtin(local_invocation_index) i:u32) {
   let across=(side+1u)%4u;
   let offset=min(inset(side),inset((side+2u)%4u));
   let ends=min(inset(across),inset((across+2u)%4u));
+  // Keep fine edge detail in GPU memory only. The theme still reads the coarse palette.
+  for(var k=0u;k<32u;k++){
+    let n=i*32u+k;
+    let t=(f32(n%256u)+0.5)/256.;
+    let uv=orient(side,mix(ends,1.-ends,t),offset+0.001);
+    history.rim[n]=textureSampleBaseClampToEdge(movie,linearSampler,uv);
+  }
   var rgb = vec3f(0.);
   for(var j=0u; j<32u; j++) {
     let along = (f32(i%8u) + (f32(j%8u)+0.5)/8.) / 8.;
@@ -73,22 +80,31 @@ fn edge(base:u32,t:f32) -> vec3f {
   let far=sampleColor(base,t-2.*radius)+sampleColor(base,t+2.*radius);
   return (sampleColor(base,t)*6.+near*4.+far)/16.;
 }
+fn rim(side:u32,t:f32)->vec3f {
+  let p=clamp(t*256.-0.5,0.,255.);
+  let i=side*256u+u32(p);
+  return mix(palette.rim[i].rgb,palette.rim[min(i+1u,side*256u+255u)].rgb,fract(p));
+}
 @fragment fn glow(@builtin(position) pos:vec4f) -> @location(0) vec4f {
   let p=pos.xy-settings.bounds.xy;
   let size=settings.bounds.zw;
   let outside=max(-p,p-size);
-  if(all(outside<=vec2f(0.))){return vec4f(0.);}
+  if(all(outside<=vec2f(-1.5))){return vec4f(0.);}
   let uv=p/size;
   let h=edge(select(0u,16u,uv.y>0.5),uv.x);
   let v=edge(select(24u,8u,uv.x>0.5),uv.y);
-  let blend=smoothstep(-5.,5.,outside.x-outside.y);
+  let gap=length(max(outside,vec2f(0.)));
+  let corner=max(0.25,min(gap*0.6,size.y*0.03));
+  let blend=smoothstep(-corner,corner,outside.x-outside.y);
   let sides=settings.sides;
   let weight=mix(select(sides.x,sides.z,uv.y>0.5),select(sides.w,sides.y,uv.x>0.5),blend);
-  let color=mix(h,v,blend);
+  let exact=mix(rim(select(0u,2u,uv.y>0.5),uv.x),rim(select(3u,1u,uv.x>0.5),uv.y),blend);
+  let fade=smoothstep(0.,max(3.,size.y*0.115*settings.light.z),gap);
+  let color=mix(exact,mix(h,v,blend),fade);
   let gray=dot(color,vec3f(0.2126,0.7152,0.0722));
   let rgb=clamp((mix(vec3f(gray),color,settings.light.y)-0.5)*settings.shape.w+0.5,vec3f(0.),vec3f(1.));
-  let falloff=max(12.,size.y*0.17)*settings.light.z;
+  let falloff=max(1.,size.y*0.17)*settings.light.z;
   let distance=max(0.,length(max(outside,vec2f(0.)))/falloff-2.*settings.shape.y);
-  let alpha=min(1.,weight*settings.light.x*0.56*exp(-pow(distance,settings.shape.z)));
+  let alpha=min(1.,weight*settings.light.x*mix(1.,0.56*exp(-pow(distance,settings.shape.z)),fade));
   return vec4f(rgb*alpha,alpha);
 }

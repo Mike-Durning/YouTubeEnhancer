@@ -100,7 +100,7 @@ try:
             print('Resize:',size,flush=True)
             w,h,vw,vh,ratio,scroll,below,theater=size
             assert not theater and scroll==w and below>=h
-            assert abs(vw-vh*ratio)<3 and abs(vw-min(w-32,h*ratio))<6
+            assert abs(vw-vh*ratio)<3 and abs(vw-min(w,h*ratio))<6
             widths.append(vw)
         assert widths[0]<widths[1] and widths[0]==widths[2]
     else:

@@ -24,6 +24,8 @@ The theme permission lets the foreground window blend top and right video colors
 
 In a Nightly profile that already permits unsigned extensions, open `about:addons`, use the gear menu and select **Install Add-on From File**. Choose the XPI from the [latest release](https://github.com/Mike-Durning/YouTubeEnhancer/releases/latest) and review the installation prompt. If a temporary copy is active, restart Firefox first. Refresh existing YouTube tabs. The installed package survives restart. Install over an older permanent copy to retain preferences. Versions before 0.2.1 require this one manual upgrade. Leave automatic updates enabled. Firefox periodically reads [updates.json](https://github.com/Mike-Durning/YouTubeEnhancer/releases/latest/download/updates.json) and checks the SHA-256 hash of the versioned XPI. You can also use **Check for Updates** in the gear menu. This trusts the GitHub repository and its maintainers. The hash does not authenticate the publisher. Standard Firefox requires signing.
 
+Use **Check for updates** at the bottom of the popup to compare your version with the latest GitHub release. It reads public metadata only when clicked and sends no tab or viewing data. Firefox handles downloading and installing updates. To request installation immediately, use the gear menu in `about:addons` and choose **Check for Updates**.
+
 ## Build and test
 
 Install Rust with the wasm32-unknown-unknown target. Run from the project root.
@@ -36,9 +38,10 @@ python tests/firefox.py
 python tests/firefox.py --live
 python tests/firefox.py --gpu
 python tests/firefox.py --popup
+node --test tests/updates.test.mjs
 ```
 
-The Python tests require geckodriver on PATH or in GECKODRIVER and default to Firefox Nightly on Windows. Set FIREFOX to override its path. The fixture uses loopback with a modified match pattern. The optional live probe opens a public YouTube video in a fresh headless profile and prints observations for review. The GPU smoke test uses a regular Nightly window with an isolated profile and needs hardware access. The popup test opens a separate settings window with a test-only copy of the extension during real playback. None of these tests modifies your normal profile.
+The popup update tests use Node’s built-in test runner. The Python tests require geckodriver on PATH or in GECKODRIVER and default to Firefox Nightly on Windows. Set FIREFOX to override its path. The fixture uses loopback with a modified match pattern. The optional live probe opens a public YouTube video in a fresh headless profile and prints observations for review. The GPU smoke test uses a regular Nightly window with an isolated profile and needs hardware access. The popup test opens a separate settings window with a test-only copy of the extension during real playback. None of these tests modifies your normal profile.
 
 See ARCHITECTURE.md for ownership and packaging.
 
