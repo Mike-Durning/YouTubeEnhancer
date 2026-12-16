@@ -4,6 +4,16 @@ A Firefox extension for desktop YouTube watch pages. The standard player uses th
 
 At startup each video requests standard 1080p. If missing after four seconds, the extension prefers the highest recognized lower resolution. Opening player settings stops further selection for that video. The extension relies on undocumented YouTube controls. It cannot guarantee uninterrupted HD playback or override unavailable formats. It leaves fullscreen to YouTube.
 
+## Lighting controls
+
+Open Firefox’s Extensions menu and click the YouTubeEnhancer icon or name on any page. Adjustments save automatically in this Firefox profile and update open YouTube players. The illustrated scene previews the glow. Motion and performance changes are visible during playback.
+
+**Basic** controls brightness, saturation, spread, blur, smoothing, the glow frame cap, each edge and browser tint intensity. The browser switch is independent of the four page edges. Set brightness to zero to hide the page glow.
+
+**Advanced** controls sample depth, fade start and curve, contrast, flicker reduction and blending with the previous sample. Expand Browser theme for separate brightness and saturation. Performance & detection sets linear render resolution (25% means one quarter of the player width and height). Static edge colors for two seconds reduce the glow to roughly two updates per second when energy saving is on. Black bar detection moves samples inside matching dark borders without cropping playback. Statistics report submitted glow frames over the last second and the glow canvas size, not video FPS or GPU utilization.
+
+Save the current settings under a unique preset name. Select a preset to apply it. Reset restores settings but retains named presets. To delete a selected preset, click Delete and Confirm.
+
 ## WebGPU ambient light
 
 During playback the player margins pick up softly changing colors from the nearest video edges. The effect needs a visible standard watch page with an accessible video texture in Firefox Nightly. A video filling the entire player leaves no margins for light. Pause holds the last colors. Leaving the tab releases the GPU session. Unsupported adapters and protected videos keep the usual layout and quality controls. There is no alternate renderer.
@@ -12,7 +22,7 @@ The theme permission lets the foreground window blend top and right video colors
 
 ## Install once in Firefox Nightly
 
-In a Nightly profile that already permits unsigned extensions, open `about:addons`, use the gear menu and select **Install Add-on From File**. Choose `dist/YouTubeEnhancer-0.1.1.xpi` and review the installation prompt. If a temporary copy is active, restart Firefox first. Refresh existing YouTube tabs. The installed package survives restart. Install subsequent versions over it using the same ID. No automatic update feed is configured. Standard Firefox requires signing.
+In a Nightly profile that already permits unsigned extensions, open `about:addons`, use the gear menu and select **Install Add-on From File**. Choose the XPI from the [latest release](https://github.com/Mike-Durning/YouTubeEnhancer/releases/latest) and review the installation prompt. If a temporary copy is active, restart Firefox first. Refresh existing YouTube tabs. The installed package survives restart. Install over an older permanent copy to retain preferences. Versions before 0.2.1 require this one manual upgrade. Leave automatic updates enabled. Firefox periodically reads [updates.json](https://github.com/Mike-Durning/YouTubeEnhancer/releases/latest/download/updates.json) and checks the SHA-256 hash of the versioned XPI. You can also use **Check for Updates** in the gear menu. This trusts the GitHub repository and its maintainers. The hash does not authenticate the publisher. Standard Firefox requires signing.
 
 ## Build and test
 
@@ -25,8 +35,13 @@ cargo run -p xtask -- verify
 python tests/firefox.py
 python tests/firefox.py --live
 python tests/firefox.py --gpu
+python tests/firefox.py --popup
 ```
 
-The Python tests require geckodriver on PATH or in GECKODRIVER and default to Firefox Nightly on Windows. Set FIREFOX to override its path. The fixture uses loopback with a modified match pattern. The optional live probe opens a public YouTube video in a fresh headless profile and prints observations for review. The GPU smoke test uses a regular Nightly window with an isolated profile and needs hardware access. None of these tests modifies your normal profile.
+The Python tests require geckodriver on PATH or in GECKODRIVER and default to Firefox Nightly on Windows. Set FIREFOX to override its path. The fixture uses loopback with a modified match pattern. The optional live probe opens a public YouTube video in a fresh headless profile and prints observations for review. The GPU smoke test uses a regular Nightly window with an isolated profile and needs hardware access. The popup test opens a separate settings window with a test-only copy of the extension during real playback. None of these tests modifies your normal profile.
 
 See ARCHITECTURE.md for ownership and packaging.
+
+## Publish an update
+
+Increment the three-part version in extension/manifest.json and crates/watch-policy/Cargo.toml and add releases/vVERSION.md. Keep the Gecko ID and update URL stable. Run the checks above, review changes and push the release commit to main. With explicit publication approval, run `cargo run --locked -p xtask -- publish` on clean main matching GitHub. It packages and publishes the XPI and updates.json together. Never replace a released version. Every latest release must provide both assets. Verify anonymous downloads and compare the feed hash to the downloaded XPI.

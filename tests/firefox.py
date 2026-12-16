@@ -46,12 +46,15 @@ driver=subprocess.Popen([os.getenv('GECKODRIVER','geckodriver'),'--port','47419'
 session=None
 try:
     time.sleep(1)
-    opts={'binary':os.getenv('FIREFOX',r'C:\Program Files\Firefox Nightly\firefox.exe'),'args':[] if '--gpu' in sys.argv else ['-headless']}
+    opts={'binary':os.getenv('FIREFOX',r'C:\Program Files\Firefox Nightly\firefox.exe'),'args':[] if '--gpu' in sys.argv or '--popup' in sys.argv else ['-headless']}
     session=call('/session',{'capabilities':{'alwaysMatch':{'moz:firefoxOptions':opts,'pageLoadStrategy':'eager'}}})['sessionId']
     base+='/session/'+session
     version=json.loads(Path('extension/manifest.json').read_text())['version']
     xpi=Path(f'dist/YouTubeEnhancer-{version}.xpi').resolve()
-    if '--gpu' in sys.argv:
+    if '--popup' in sys.argv:
+        from popup import verify_settings
+        verify_settings(call,js,xpi)
+    elif '--gpu' in sys.argv:
         from gpu import verify_playback
         verify_playback(call,js,move,xpi)
     elif '--live' in sys.argv:

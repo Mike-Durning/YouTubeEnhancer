@@ -41,6 +41,7 @@
     for(const id of ["intensity","themeSaturation","themeBrightness"]) (get(id) as HTMLInputElement).disabled=!next.theme;
     for(const [key,id] of Object.entries(sides)) get(id).hidden=!next[key as LightKey];
     get("theme").closest("label")!.title="Uses Firefox’s default theme";
+    document.querySelector<HTMLElement>(".scene")!.style.filter=`contrast(${next.contrast}%)`;
     const style=document.documentElement.style;
     style.setProperty("--power",String(next.brightness/180));
     style.setProperty("--sat",next.saturation+"%");
@@ -69,7 +70,13 @@
   const name=get("name") as HTMLInputElement;
   type Preset={name:string; settings:LightOptions};
   let bank:Preset[]=[];
+  let confirmed="";
+  function cancelDelete(){
+    confirmed="";
+    remove.textContent="Delete";
+  }
   function refresh(selected=""){
+    cancelDelete();
     presets.length=1;
     for(const item of bank) presets.add(new Option(item.name,item.name));
     presets.value=selected;
@@ -85,6 +92,7 @@
     } catch {feedback("Could not save presets",true)}
   }
   presets.onchange=()=>{
+    cancelDelete();
     const entry=bank.find(item=>item.name===presets.value);
     remove.disabled=!entry;
     if(entry) save(normalizeLight(entry.settings));
@@ -106,7 +114,13 @@
     persist([...bank,{name:label,settings:{...options}}],label);
   };
   remove.onclick=()=>{
-    if(confirm("Delete preset “"+presets.value+"”?")) persist(bank.filter(p=>p.name!==presets.value),"");
+    if(confirmed!==presets.value){
+      confirmed=presets.value;
+      remove.textContent="Confirm";
+      setTimeout(cancelDelete,3500);
+      return;
+    }
+    persist(bank.filter(p=>p.name!==presets.value),"");
   };
   let timer=0;
   async function stats(){

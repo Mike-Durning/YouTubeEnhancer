@@ -1,4 +1,5 @@
 // Oxc and ZIP pipeline adapted from Tab Unloader under MPL-2.0.
+mod release;
 use oxc::{
     allocator::Allocator,
     codegen::Codegen,
@@ -64,11 +65,12 @@ fn compile(name: &str, dir: &str) {
 fn main() -> std::io::Result<()> {
     env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
     let task = env::args().nth(1).unwrap_or("build".into());
-    assert!(matches!(task.as_str(), "build" | "package" | "verify"));
+    assert!(matches!(
+        task.as_str(),
+        "build" | "package" | "verify" | "publish"
+    ));
     let dir = "dist/unpacked";
-    let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read("extension/manifest.json")?)?;
-    let version = manifest["version"].as_str().unwrap();
+    let version = release::version()?;
     let xpi = &format!("dist/YouTubeEnhancer-{version}.xpi");
     if task != "verify" {
         assert!(Command::new(env!("CARGO"))
@@ -127,6 +129,10 @@ fn main() -> std::io::Result<()> {
         let mut buf = vec![];
         zip.by_name(file)?.read_to_end(&mut buf)?;
         assert_eq!(buf, fs::read(format!("{dir}/{file}"))?);
+    }
+    release::feed(&version, xpi, task == "verify")?;
+    if task == "publish" {
+        release::publish(&version, xpi)?;
     }
     println!("Verified {} bytes", fs::metadata(xpi)?.len());
     Ok(())
