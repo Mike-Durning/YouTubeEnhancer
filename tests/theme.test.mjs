@@ -13,7 +13,7 @@ test('vivid corners influence their own edge without changing neutral colors',()
   assert.ok(r>.55 && g<.1 && b===g);
 });
 
-function writer(){
+function writer(field="sidebar"){
   let connect,send,actual={colors:null,images:null,properties:null};
   const event={addListener(){}};
   const browser={
@@ -27,7 +27,7 @@ function writer(){
   return async(rgb,brightness=100)=>{
     send([0,0,1,...rgb,brightness]);
     await new Promise(resolve=>setImmediate(resolve));
-    return actual.colors.sidebar;
+    return actual.colors[field];
   };
 }
 test('dark red and blue stay faithful, bright red retains hue',async()=>{
@@ -49,4 +49,10 @@ test('white text contrast after rounding and brightness adjustment',async()=>{
     });
     assert.ok(1.05/(.05+.2126*x+.7152*y+.0722*z)>=4.6,hex);
   }
+});
+test('address bar lets the gradient through and uses the toolbar color on focus',async()=>{
+  const right=[1,0,0];
+  assert.equal(await writer('toolbar_field')(right),'rgba(0,0,0,0.12)');
+  assert.equal(await writer('toolbar_field_focus')(right),await writer('toolbar')(right));
+  assert.equal(await writer('toolbar_field_text_focus')(right),'#ffffff');
 });

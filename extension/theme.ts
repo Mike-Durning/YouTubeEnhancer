@@ -59,7 +59,11 @@
         images:{theme_frame:{"linear-gradient":next}},
         colors:{frame:top,frame_inactive:top,tab_background_text:"#ffffff",toolbar:top,toolbar_text:"#ffffff",
           icons:"#ffffff",sidebar:right,sidebar_text:"#ffffff",tab_selected:"#252532",
-          tab_text:"#ffffff",toolbar_field:"#191922",toolbar_field_text:"#ffffff"}
+          tab_text:"#ffffff",
+          // Let the toolbar gradient show through until the field expands over page content.
+          toolbar_field:"rgba(0,0,0,0.12)",toolbar_field_border:"rgba(255,255,255,0.10)",
+          toolbar_field_text:"#ffffff",toolbar_field_focus:top,toolbar_field_text_focus:"#ffffff",
+          toolbar_field_border_focus:"#ffffff"}
       });
     } catch(error){
       lease.gradient=previous;
