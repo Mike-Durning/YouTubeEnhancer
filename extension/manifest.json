@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "YouTubeEnhancer",
+  "version": "0.2.0",
+  "description": "Responsive YouTube player with WebGPU ambient lighting, auto-hiding navigation and preferred 1080p playback.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "youtube-enhancer@local.invalid",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "css": [
+        "watch.css"
+      ],
+      "js": [
+        "preferences.js",
+        "quality.js",
+        "watch.js",
+        "glow.js",
+        "lighting.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "watch_policy.wasm"
+      ],
+      "matches": [
+        "https://www.youtube.com/*"
+      ]
+    }
+  ],
+  "background": {
+    "scripts": [
+      "theme.js"
+    ]
+  },
+  "permissions": [
+    "theme",
+    "storage"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YouTubeEnhancer · Ambient light",
+    "default_icon": "light.svg"
+  }
+}

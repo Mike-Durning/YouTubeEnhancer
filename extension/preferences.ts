@@ -1,0 +1,47 @@
+// Flat storage keys let separate popup windows change different controls independently.
+declare const browser: any;
+const lightDefaults={
+  brightness:100, saturation:100, spread:100, blur:40, smoothing:50, fps:15,
+  top:true, right:true, bottom:true, left:true, theme:true, intensity:100,
+  edgeSize:8, fadeStart:0, fadeCurve:100, contrast:100, flicker:50, blending:0,
+  resolution:25, energy:false, bars:false, themeSaturation:100, themeBrightness:100
+};
+type LightOptions=typeof lightDefaults;
+type LightKey=keyof LightOptions;
+const lightLimits={
+  brightness:[0,180], saturation:[0,200], spread:[10,250], blur:[0,100],
+  smoothing:[0,100], fps:[5,60], intensity:[0,150],
+  edgeSize:[1,30], fadeStart:[0,90], fadeCurve:[25,300], contrast:[0,200],
+  flicker:[0,100], blending:[0,100], resolution:[10,100],
+  themeSaturation:[0,200], themeBrightness:[20,150]
+};
+function normalizeLight(input:Partial<LightOptions>):LightOptions {
+  const result={...lightDefaults};
+  for(const name of Object.keys(result) as LightKey[]){
+    const value=input[name];
+    if(typeof value!==typeof result[name]) continue;
+    if(typeof value==="boolean") Object.assign(result,{[name]:value});
+    else if(typeof value==="number" && Number.isFinite(value)){
+      const [min,max]=lightLimits[name as keyof typeof lightLimits];
+      Object.assign(result,{[name]:Math.max(min,Math.min(max,Math.round(value)))});
+    }
+  }
+  return result;
+}
+async function observeLight(update:(settings:LightOptions)=>void){
+  let data={...lightDefaults};
+  const touched=new Set<string>();
+  browser.storage.local.onChanged.addListener((changes:Record<string,{newValue?:unknown}>)=>{
+    if(!Object.keys(changes).some(key=>Object.hasOwn(lightDefaults,key))) return;
+    for(const [name,change] of Object.entries(changes)){
+      if(!Object.hasOwn(lightDefaults,name)) continue;
+      touched.add(name);
+      Object.assign(data,{[name]:change.newValue});
+    }
+    update(normalizeLight(data));
+  });
+  const saved=await browser.storage.local.get(lightDefaults);
+  for(const name of touched) delete saved[name];
+  data=normalizeLight({...data,...saved});
+  update(data);
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YouTubeEnhancer</title>
+<link rel="stylesheet" href="popup.css">
+<script defer src="preferences.js"></script>
+<script defer src="popup.js"></script>
+</head>
+<body>
+<header><img src="light.svg" width="26" alt=""><h1>Ambient light</h1><button id="reset" disabled>Reset</button></header>
+<nav aria-label="Settings"><button id="basicTab" aria-pressed="true" aria-controls="basic">Basic</button><button id="advancedTab" aria-pressed="false" aria-controls="advanced">Advanced</button></nav>
+<div class="preview" aria-label="Sample glow preview" role="img">
+  <div class="scene">
+    <i id="north"></i><i id="east"></i><i id="south"></i><i id="west"></i>
+    <svg viewBox="0 0 170 72" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2=".9" y2=".3">
+          <stop stop-color="#4d68de"/><stop offset=".54" stop-color="#bc78c5"/><stop offset="1" stop-color="#ff9970"/>
+        </linearGradient>
+        <linearGradient id="sea" x2=".85" y2=".2"><stop stop-color="#37338d"/><stop offset="1" stop-color="#f78583"/></linearGradient>
+      </defs>
+      <rect width="170" height="72" fill="url(#sky)"/>
+      <circle cx="118" cy="30" r="13" fill="#ffe2ae"/>
+      <path fill="#664c99" d="M0 26 22 36 49 25 81 41 99 36 121 44 149 30 170 35V58H0Z"/>
+      <path fill="#362868" d="M0 19 18 28 34 24 65 40 89 47 145 45 170 31V62H0Z"/>
+      <path fill="url(#sea)" d="M0 45H170V72H0Z"/>
+      <path stroke="#ffd197" d="M106 47h21m-15 3h19m-25 3h14m-9 4h19m-12 4h6"/>
+      <path fill="#1a173d" d="M0 34 22 43 39 55 81 61 102 72H0ZM170 41 148 53 130 56 161 61 131 72H170Z"/>
+    </svg>
+  </div>
+</div>
+<div class="presets">
+<select id="presets" aria-label="Saved presets"><option value="">Load preset…</option></select>
+<button id="store" disabled>Save preset</button><button id="remove" disabled>Delete</button>
+</div>
+<form id="naming" hidden>
+<input id="name" maxlength="36" aria-label="Preset name" placeholder="Preset name" required>
+<button>Save</button><button type="button" id="cancel">Cancel</button>
+</form>
+<form id="options">
+<fieldset id="controls" disabled>
+  <div id="basic"><div id="levels"></div>
+  <fieldset class="edges"><legend>Glow edges</legend><div id="sides"></div></fieldset>
+  <section><label class="switch">Browser theme<input id="theme" type="checkbox" role="switch"></label>
+    <div id="tint"></div>
+  </section></div>
+  <div id="advanced" hidden>
+    <div id="detail"></div>
+    <details><summary>Browser theme</summary><div id="chrome"></div></details>
+    <details><summary>Performance &amp; detection</summary>
+      <div id="quality"></div>
+      <label class="switch">Save energy on static scenes<input id="energy" type="checkbox" role="switch"></label>
+      <label class="switch">Detect black bars<input id="bars" type="checkbox" role="switch"></label>
+      <small>Samples inside the bars without cropping the video.</small>
+    </details>
+    <output id="stats">Open a YouTube video for live statistics</output>
+  </div>
+</fieldset>
+</form>
+<footer><span id="status" role="status">Loading…</span><span>YouTubeEnhancer</span></footer>
+</body></html>

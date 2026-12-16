@@ -1,0 +1,11 @@
+[workspace]
+members = ["crates/watch-policy","crates/xtask"]
+resolver = "2"
+
+[profile.release]
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true
+codegen-units = 1
+

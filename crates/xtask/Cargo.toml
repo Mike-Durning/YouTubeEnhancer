@@ -1,0 +1,9 @@
+[package]
+default-run = "xtask"
+name="xtask"
+version="0.1.0"
+edition="2021"
+[dependencies]
+oxc={version="=0.110.0", features=["semantic","transformer","codegen"]}
+zip={version="=2.4.2",default-features=false}
+serde_json="1"
