@@ -1,6 +1,6 @@
 // The background alone may override a window theme. Never write a global theme.
 (() => {
-  type Lease = {windowId:number;tabId:number;port:any;closed:boolean;gradient?:string};
+  type Lease = {windowId:number;tabId:number;port:any;closed:boolean;gradient?:string;writes:number[]};
   const leases=new Map<number,Lease>();
   let queue=Promise.resolve();
   const enqueue=(fn:()=>Promise<void>)=>{
@@ -86,6 +86,9 @@
           toolbar_field_text:"#ffffff",toolbar_field_focus:top,toolbar_field_text_focus:"#ffffff",
           toolbar_field_border_focus:"#ffffff"}
       });
+      const now=Date.now();
+      lease.writes.push(now);
+      while(lease.writes[0]<=now-1000) lease.writes.shift();
     } catch(error){
       lease.gradient=previous;
       release(lease);
@@ -93,12 +96,21 @@
     }
   }
 
+  // Advanced polls completed Firefox writes, excluding skipped or coalesced palettes.
+  browser.runtime.onMessage.addListener((message:any)=>{
+    if(message?.type!=="theme-stats") return;
+    const lease=leases.get(message.windowId);
+    if(!lease || lease.tabId!==message.tabId) return Promise.resolve(null);
+    const cutoff=Date.now()-1000;
+    return Promise.resolve(lease.writes.filter(time=>time>cutoff).length);
+  });
+
   browser.runtime.onConnect.addListener((port:any)=>{
     const tab=port.sender?.tab;
     if(port.name!=="video-edges" || !tab || port.sender.frameId!==0) return;
     const old=leases.get(tab.windowId);
     if(old) release(old);
-    const lease:Lease={windowId:tab.windowId,tabId:tab.id,port,closed:false};
+    const lease:Lease={windowId:tab.windowId,tabId:tab.id,port,closed:false,writes:[]};
     leases.set(tab.windowId,lease);
     port.onDisconnect.addListener(()=>release(lease));
     // While Firefox is applying a theme, retain only the most recent pending colors.

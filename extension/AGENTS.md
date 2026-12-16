@@ -9,3 +9,4 @@ Keep --ye-aspect and the glow canvas in place before measuring the standard play
 Read only active zones from the shared smoothed palette and enforce white text contrast after brightness adjustments in theme.ts.
 Keep prior preference snapshots immutable. Reset depth history and recapture paused playback when layer or zone count changes.
 Preserve the elapsed-time uniform and per-zone impulse markers. Keep staging bounded and drop stale readbacks and pending theme colors.
+Keep themeRate independent of glow FPS. Count completed writes per lease and exclude skipped or coalesced updates.

@@ -11,6 +11,19 @@ browser.runtime.onMessage.addListener(async request=>{
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   item('advancedTab').click();
   if(item('zones').value!=='32'||item('layers').value!=='2') return false;
+  const rate=item('themeRate');
+  if(rate.value!=='15') return false;
+  item('theme').click();
+  if(!rate.disabled) return false;
+  item('theme').click();
+  if(rate.disabled) return false;
+  rate.closest('details').open=true;
+  for(const hz of [30,15,30]){
+    rate.value=String(hz);
+    rate.dispatchEvent(new Event('input',{bubbles:true}));
+    await pause(200);
+    if((await browser.storage.local.get('themeRate')).themeRate!==hz) return false;
+  }
   for(const count of [12,16,32,64,128,256]){
     item('zones').value=String(count);
     item('zones').dispatchEvent(new Event('input',{bubbles:true}));
@@ -30,10 +43,11 @@ browser.runtime.onMessage.addListener(async request=>{
   await pause(400);
   item('reset').click();
   await pause(400);
+  if(rate.value!=='15') return false;
   item('presets').value='Sunset';
   item('presets').dispatchEvent(new Event('change'));
   await pause(400);
-  if(item('zones').value!=='256'||item('layers').value!=='4'||!item('bars').checked || !item('energy').checked || item('top').checked) return false;
+  if(rate.value!=='30'||item('zones').value!=='256'||item('layers').value!=='4'||!item('bars').checked || !item('energy').checked || item('top').checked) return false;
   for(const [id,value] of Object.entries({resolution:50,fps:10,contrast:85,themeBrightness:120})){
     item(id).value=value;
     item(id).dispatchEvent(new Event('input',{bubbles:true}));
@@ -71,13 +85,14 @@ def verify_settings(call, js, xpi):
     call('/url',dict(url='https://www.youtube.com/watch?v=aqz-KE-bpKQ'))
     time.sleep(4)
     js("const v=document.querySelector('video');v.muted=true;v.play()")
-    for _ in range(25):
+    # Allow for pre-roll before the standard video starts.
+    for _ in range(85):
         time.sleep(.6)
         if js("return !!document.querySelector('#ye-glow')"):break
     before=js("return document.querySelector('#ye-glow')?.width")
-    assert before
+    assert before, js("const v=document.querySelector('video');return [document.title,v?.currentTime,v?.paused,document.querySelector('#movie_player')?.className,document.querySelector('.ytp-error-content-wrap')?.innerText?.slice(0,100)]")
     js("document.dispatchEvent(new Event('exercise'))")
-    time.sleep(6)
+    time.sleep(7)
     assert js("return document.documentElement.dataset.exercised")=='true'
     after=js("return document.querySelector('#ye-glow')?.width")
     print('Live render width',before,after,flush=True)

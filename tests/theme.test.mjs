@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 const script=name=>readFileSync('dist/unpacked/'+name+'.js','utf8');
 test('zone counts default to High and reject unsupported settings',()=>{
   const normalize=runInNewContext(script('preferences')+'\nnormalizeLight');
+  for(const themeRate of [undefined,0,16,29,31,'30']) assert.equal(normalize({themeRate}).themeRate,15);
   for(const zones of [12,16,32,64,128,256]) assert.equal(normalize({zones}).zones,zones);
   for(const layers of [1,2,3,4]) assert.equal(normalize({layers}).layers,layers);
   for(const layers of [-1,0,1.5,5,undefined,'3']) assert.equal(normalize({layers}).layers,2);
@@ -16,7 +17,7 @@ function writer(field="sidebar",history=[]){
   let connect,send,actual={colors:null,images:null,properties:null};
   const event={addListener(){}};
   const browser={
-    runtime:{onConnect:{addListener(fn){connect=fn}}},
+    runtime:{onMessage:event,onConnect:{addListener(fn){connect=fn}}},
     tabs:{onActivated:event,onRemoved:event,query:async()=>[{id:1,width:800,height:900}]},
     windows:{get:async()=>({width:1000,height:1000})},
     theme:{onUpdated:event,getCurrent:async()=>actual,update:async(_,theme)=>{actual=theme;history.push(theme.colors.sidebar)}}
@@ -81,8 +82,8 @@ test('first layer edit leaves the previous snapshot intact for paused comparison
 });
 test('fresh profiles use fast defaults while stored settings and presets win',()=>{
   const normalize=runInNewContext(script('preferences')+'\nnormalizeLight');
-  const config={fps:60,smoothing:15,flicker:20,blending:0,layers:2,zones:32};
-  const saved={fps:15,smoothing:50,flicker:50,blending:60,layers:3,zones:128};
+  const config={themeRate:15,fps:60,smoothing:15,flicker:20,blending:0,layers:2,zones:32};
+  const saved={themeRate:30,fps:15,smoothing:50,flicker:50,blending:60,layers:3,zones:128};
   for(const input of [{},saved]){
     const result=normalize(input);
     for(const [key,value] of Object.entries({...config,...input})) assert.equal(result[key],value);

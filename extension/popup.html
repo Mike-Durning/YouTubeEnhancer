@@ -59,7 +59,15 @@
     </select></label>
     <small>Deeper video colors blend into the outer glow.</small>
     <div id="detail"></div>
-    <details><summary>Browser theme</summary><div id="chrome"></div></details>
+    <details><summary>Browser theme</summary>
+      <label class="switch">Update rate<select id="themeRate" aria-describedby="rateHint">
+        <option value="15">15 Hz · Balanced</option>
+        <option value="30">30 Hz · Faster</option>
+      </select></label>
+      <small id="rateHint">30 Hz can use more CPU. The glow frame rate limits both options.</small>
+      <small id="themeActivity" hidden></small>
+      <div id="chrome"></div>
+    </details>
     <details><summary>Performance &amp; detection</summary>
       <div id="quality"></div>
       <label class="switch">Save energy on static scenes<input id="energy" type="checkbox" role="switch"></label>

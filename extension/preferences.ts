@@ -2,7 +2,7 @@
 declare const browser: any;
 const lightDefaults={
   brightness:100, saturation:100, spread:100, blur:40, smoothing:15, fps:60,
-  top:true, right:true, bottom:true, left:true, theme:true, intensity:100,
+  top:true, right:true, bottom:true, left:true, theme:true, themeRate:15, intensity:100,
   edgeSize:8, fadeStart:0, fadeCurve:100, contrast:100, flicker:20, blending:0,
   zones:32,layers:2,resolution:25, energy:false, bars:false, themeSaturation:100, themeBrightness:100
 };
@@ -13,7 +13,7 @@ const lightLimits={
   smoothing:[0,100], fps:[5,60], intensity:[0,150],
   edgeSize:[1,30], fadeStart:[0,90], fadeCurve:[25,300], contrast:[0,200],
   flicker:[0,100], blending:[0,100], zones:[12,256],layers:[1,4],resolution:[10,100],
-  themeSaturation:[0,200], themeBrightness:[20,150]
+  themeRate:[15,30], themeSaturation:[0,200], themeBrightness:[20,150]
 };
 function normalizeLight(input:Partial<LightOptions>):LightOptions {
   const result={...lightDefaults};
@@ -22,6 +22,7 @@ function normalizeLight(input:Partial<LightOptions>):LightOptions {
     if(typeof value!==typeof result[name]) continue;
     if(typeof value==="boolean") Object.assign(result,{[name]:value});
     else if(typeof value==="number" && Number.isFinite(value)){
+      if(name==="themeRate" && value!==15 && value!==30) continue;
       if(name==="layers" && ![1,2,3,4].includes(value)) continue;
       if(name==="zones" && ![12,16,32,64,128,256].includes(value)) continue;
       const [min,max]=lightLimits[name as keyof typeof lightLimits];

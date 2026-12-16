@@ -1,6 +1,5 @@
 // One GPU session per visible video. No pixel data is read from the canvas.
 declare const edgeShader:string;
-const themeRate=15;
 async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fail: (error:unknown)=>void) {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw Error("No WebGPU adapter");
@@ -134,7 +133,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       while(timestamps.length && timestamps[0]<=now-1000) timestamps.shift();
       if(!staging) return;
       const ticket=++serial;
-      const interval=publish?1000/themeRate:250;
+      const interval=publish?1000/options.themeRate:250;
       nextRead=(start-nextRead>interval*0.5?start:nextRead)+interval;
       staging.mapAsync(GPUMapMode.READ).then(()=>{
         if(closed) return;
@@ -162,6 +161,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
     }
     function configure(next:LightOptions){
       const changed=next.zones!==options.zones || next.layers!==options.layers;
+      if(next.themeRate!==options.themeRate) nextRead=0;
       options=next;
       saving=false;
       reference=undefined;

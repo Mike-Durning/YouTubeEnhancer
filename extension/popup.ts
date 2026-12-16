@@ -33,7 +33,7 @@
       if(typeof value==="boolean") input.checked=value;
       else {
         input.value=String(value);
-        if(key==="layers") continue;
+        if(key==="layers" || key==="themeRate") continue;
         if(key==="zones"){
           get("zoneHint").textContent=(value/4)+" per edge · Page glow and Firefox theme";
           continue;
@@ -43,8 +43,12 @@
         get(key+"-value").textContent=display;
       }
     }
-    for(const id of ["intensity","themeSaturation","themeBrightness"]) (get(id) as HTMLInputElement).disabled=!next.theme;
+    for(const id of ["intensity","themeRate","themeSaturation","themeBrightness"]) (get(id) as HTMLInputElement).disabled=!next.theme;
     for(const [key,id] of Object.entries(sides)) get(id).hidden=!next[key as LightKey];
+    get("rateHint").textContent=!next.theme?"Enable Browser theme in Basic to compare rates.":
+      next.fps<next.themeRate?"Glow is capped at "+next.fps+" fps. Raise Frame rate in Basic to try "+next.themeRate+" Hz.":
+      "30 Hz can use more CPU. Unchanged colors skip updates.";
+    if(!next.theme) get("themeActivity").hidden=true;
     get("theme").closest("label")!.title="Uses Firefox’s default theme";
     document.querySelector<HTMLElement>(".scene")!.style.filter=`contrast(${next.contrast}%)`;
     const count=next.zones/4;
@@ -138,6 +142,8 @@
   };
   let timer=0;
   async function stats(){
+    const activity=get("themeActivity");
+    let measured="";
     let text="Open a YouTube video for live statistics";
     try {
       const [tab]=await browser.tabs.query({active:true,currentWindow:true});
@@ -145,7 +151,13 @@
       if(data?.width) text=[data.paused?"Paused":data.fps+" glow fps",data.width+" × "+data.height+" px",
         data.zones+" × "+data.layers,data.saving?"Power saving":"WebGPU"].join("  ·  ");
       else if(data?.available===false) text="WebGPU lighting unavailable";
+      if(data?.width && options.theme){
+        const count=await browser.runtime.sendMessage({type:"theme-stats",windowId:tab.windowId,tabId:tab.id});
+        if(typeof count==="number") measured=count+" theme updates in the last second";
+      }
     } catch {}
+    activity.hidden=!measured || !options.theme;
+    activity.textContent=measured;
     get("stats").textContent=text;
   }
   for(const id of ["basic","advanced"]) get(id+"Tab").onclick=()=>{
