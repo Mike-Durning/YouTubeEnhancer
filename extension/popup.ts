@@ -33,6 +33,7 @@
       if(typeof value==="boolean") input.checked=value;
       else {
         input.value=String(value);
+        if(key==="layers") continue;
         if(key==="zones"){
           get("zoneHint").textContent=(value/4)+" per edge · Page glow and Firefox theme";
           continue;
@@ -51,7 +52,10 @@
       const t=(i+.5)/count;
       return "hsl("+Math.round(229+146*t)+" 85% "+Math.round(65+12*Math.cos(t*12))+"%) "+(100*t)+"%";
     });
-    get("north").style.background="linear-gradient(90deg,"+sample.join(",")+")";
+    const north=get("north");
+    north.style.background="linear-gradient(90deg,"+sample.join(",")+")";
+    north.style.boxShadow=Array.from({length:next.layers-1},(_,i)=>
+      "0 -"+(i+1)*3+"px 5px hsla("+(245+20*i)+",85%,65%,0.55)").join(",");
     const style=document.documentElement.style;
     style.setProperty("--power",String(next.brightness/180));
     style.setProperty("--sat",next.saturation+"%");
@@ -139,7 +143,7 @@
       const [tab]=await browser.tabs.query({active:true,currentWindow:true});
       const data=await browser.tabs.sendMessage(tab.id,"light-stats");
       if(data?.width) text=[data.paused?"Paused":data.fps+" glow fps",data.width+" × "+data.height+" px",
-        data.zones+" zones",data.saving?"Power saving":"WebGPU"].join("  ·  ");
+        data.zones+" × "+data.layers,data.saving?"Power saving":"WebGPU"].join("  ·  ");
       else if(data?.available===false) text="WebGPU lighting unavailable";
     } catch {}
     get("stats").textContent=text;

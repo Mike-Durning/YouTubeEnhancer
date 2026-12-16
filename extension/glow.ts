@@ -29,9 +29,9 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
         fragment:{module,entryPoint:"glow",targets:[{format}]}})
     ]);
     const sampler = device.createSampler({magFilter:"linear",minFilter:"linear"});
-    const colors = device.createBuffer({size:20480,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+    const colors = device.createBuffer({size:53248,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
     const box = device.createBuffer({size:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-    const staging = device.createBuffer({size:2048,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+    const staging = device.createBuffer({size:4096,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
     const paintGroup = device.createBindGroup({layout:paint.getBindGroupLayout(0),entries:[
       {binding:3,resource:{buffer:colors}}, {binding:4,resource:{buffer:box}}
     ]});
@@ -40,9 +40,9 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
     const timestamps:number[]=[];
     function stats(){
       const now=performance.now();
-      return {zones:paletteZones,fps:timestamps.filter(t=>t>now-1000).length,width:canvas.width,height:canvas.height,saving};
+      return {zones:paletteZones,layers:paletteLayers,fps:timestamps.filter(t=>t>now-1000).length,width:canvas.width,height:canvas.height,saving};
     }
-    let paletteZones=0, refresh=false;
+    let paletteZones=0, paletteLayers=0, refresh=false;
     let pending=false, lastRead=-Infinity;
     let observed:HTMLVideoElement | undefined;
     const resize = new ResizeObserver(()=>{
@@ -88,11 +88,12 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
         +options.top,+options.right,+options.bottom,+options.left,
         options.smoothing/100,options.flicker/100,options.blending/100,+options.bars,
         options.edgeSize/100,options.fadeStart/100,options.fadeCurve/100,options.contrast/100,
-        options.zones/4,+(paletteZones!==options.zones),0,0
+        options.zones/4,+(paletteZones!==options.zones || paletteLayers!==options.layers),options.layers,0
       ]));
       const commands=device.createCommandEncoder();
       if(!video.paused || capture){
         paletteZones=options.zones;
+        paletteLayers=options.layers;
         // External textures expire at the task boundary. Submit synchronously.
         const input=device.createBindGroup({layout:compute.getBindGroupLayout(0),entries:[
           {binding:0,resource:device.importExternalTexture({source:video})},
@@ -111,10 +112,10 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       render.setBindGroup(0,paintGroup);
       render.draw(3);
       render.end();
-      const zones=options.zones;
+      const {zones,layers}=options;
       const bytes=zones*(options.energy?16:8);
       const read=!pending && (refresh || (!video.paused && (publish || options.energy) &&
-        performance.now()-lastRead>=(publish?125:250)));
+        performance.now()-lastRead>=(publish?100:250)));
       const preview=refresh && read;
       if(read){
         refresh=false;
@@ -130,7 +131,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       staging.mapAsync(GPUMapMode.READ).then(()=>{
         if(closed) return;
         const values=new Float32Array(staging.getMappedRange(0,bytes));
-        if(options.energy && bytes===zones*16 && zones===options.zones){
+        if(options.energy && bytes===zones*16 && zones===options.zones && layers===options.layers){
           if(!reference || values.some((v,i)=>Math.abs(v-reference![i])>0.015)){
             reference=values.slice();
             stillSince=now;
@@ -138,7 +139,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
           saving=now-stillSince>2000;
         }
         const palette:number[]=[];
-        if((publish || preview) && zones===options.zones){
+        if((publish || preview) && zones===options.zones && layers===options.layers){
           for(let i=0;i<zones*2;i+=4) palette.push(values[i],values[i+1],values[i+2]);
         }
         staging.unmap();
@@ -150,7 +151,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       });
     }
     function configure(next:LightOptions){
-      const changed=next.zones!==options.zones;
+      const changed=next.zones!==options.zones || next.layers!==options.layers;
       options=next;
       saving=false;
       reference=undefined;

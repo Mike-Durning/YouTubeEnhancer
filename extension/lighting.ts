@@ -152,7 +152,7 @@
     const session=current;
     if(!session) return;
     try {
-      if(next.zones!==prev.zones) session.palette=undefined;
+      if(next.zones!==prev.zones || next.layers!==prev.layers) session.palette=undefined;
       session.glow?.configure(next);
       if(!next.theme || !next.intensity) disconnectTint(session);
       else if(session.palette && (next.theme!==prev.theme || next.intensity!==prev.intensity ||

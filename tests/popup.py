@@ -10,12 +10,18 @@ browser.runtime.onMessage.addListener(async request=>{
   const item=id=>document.getElementById(id);
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   item('advancedTab').click();
-  if(item('zones').value!=='32') return false;
-  for(const count of [12,16,32,64,128]){
+  if(item('zones').value!=='32'||item('layers').value!=='2') return false;
+  for(const count of [12,16,32,64,128,256]){
     item('zones').value=String(count);
     item('zones').dispatchEvent(new Event('input',{bubbles:true}));
     await pause(250);
     if((await browser.storage.local.get('zones')).zones!==count) return false;
+  }
+  for(const count of [1,2,3,4]){
+    item('layers').value=String(count);
+    item('layers').dispatchEvent(new Event('input',{bubbles:true}));
+    await pause(250);
+    if((await browser.storage.local.get('layers')).layers!==count) return false;
   }
   for(const id of ['bars','energy','top']) item(id).click();
   item('store').click();
@@ -27,7 +33,7 @@ browser.runtime.onMessage.addListener(async request=>{
   item('presets').value='Sunset';
   item('presets').dispatchEvent(new Event('change'));
   await pause(400);
-  if(item('zones').value!=='128'||!item('bars').checked || !item('energy').checked || item('top').checked) return false;
+  if(item('zones').value!=='256'||item('layers').value!=='4'||!item('bars').checked || !item('energy').checked || item('top').checked) return false;
   for(const [id,value] of Object.entries({resolution:50,fps:10,contrast:85,themeBrightness:120})){
     item(id).value=value;
     item(id).dispatchEvent(new Event('input',{bubbles:true}));
@@ -71,7 +77,7 @@ def verify_settings(call, js, xpi):
     before=js("return document.querySelector('#ye-glow')?.width")
     assert before
     js("document.dispatchEvent(new Event('exercise'))")
-    time.sleep(5)
+    time.sleep(6)
     assert js("return document.documentElement.dataset.exercised")=='true'
     after=js("return document.querySelector('#ye-glow')?.width")
     print('Live render width',before,after,flush=True)

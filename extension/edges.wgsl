@@ -1,5 +1,6 @@
-// Up to 32 zones per side, in screen order: top, right, bottom, left.
-struct Palette { colors: array<vec4f,128>, previous:array<vec4f,128>, rim:array<vec4f,1024> }
+// Up to 64 zones per side, in screen order: top, right, bottom, left.
+struct Palette { // The compact composite comes first for bounded theme and energy readback.
+  composite:array<vec4f,256>, colors:array<vec4f,1024>, previous:array<vec4f,1024>, rim:array<vec4f,1024> }
 @group(0) @binding(0) var movie: texture_external;
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var<storage,read_write> history: Palette;
@@ -42,7 +43,7 @@ fn sampleEdges(@builtin(local_invocation_index) i:u32) {
   let count=u32(settings.zones.x);
   let parts=max(1u,count/8u);
   let steps=32u/parts;
-  var fine:array<vec3f,4>;
+  var fine:array<vec3f,8>;
   for(var k=0u;k<32u;k++){
     let n=i*32u+k;
     let t=(f32(n%256u)+0.5)/256.;
@@ -53,27 +54,41 @@ fn sampleEdges(@builtin(local_invocation_index) i:u32) {
   }
   // Subdivide the original lanes while keeping the same total depth sample budget.
   if(i%8u>=count){return;}
-  let speed=pow(0.0484,settings.timing.x);
+  let layers=u32(settings.zones.z);
+  let speed=pow(0.0484,settings.timing.x*settings.timing.x);
   let limit=vec3f(mix(1.,0.045,settings.timing.y)*speed);
   for(var part=0u;part<parts;part++){
     let zone=(i%8u)*parts+part;
-    let index=side*count+zone;
-    var rgb=vec3f(0.);
+    let zoneIndex=side*count+zone;
     let columns=steps/4u;
-    for(var j=0u;j<steps;j++){
-      let along=(f32(zone)+(f32(j%columns)+0.5)/f32(columns))/f32(count);
-      let depth=offset+(0.1+f32(j/columns)*0.31)*settings.shape.x;
-      let uv=orient(side,mix(ends,1.-ends,along),depth);
-      rgb+=textureSampleBaseClampToEdge(movie,linearSampler,uv).rgb;
+    // Split the edge-size strip into equal depth bands. Three bands use
+    // two rows each, the other modes use four rows in total.
+    let rows=(4u+layers-1u)/layers;
+    var composite=vec3f(0.);
+    var total=0.;
+    for(var layer=0u;layer<layers;layer++){
+      let index=layer*4u*count+zoneIndex;
+      var rgb=vec3f(0.);
+      for(var j=0u;j<columns*rows;j++){
+        let along=(f32(zone)+(f32(j%columns)+0.5)/f32(columns))/f32(count);
+        let depth=(f32(layer)+(f32(j/columns)+0.5)/f32(rows))/f32(layers);
+        let uv=orient(side,mix(ends,1.-ends,along),offset+depth*settings.shape.x);
+        rgb+=textureSampleBaseClampToEdge(movie,linearSampler,uv).rgb;
+      }
+      let raw=mix(rgb/f32(columns*rows),fine[part]/f32(steps),select(0.,0.25,parts>1u && layer==0u));
+      let old=history.colors[index];
+      let previous=history.previous[index];
+      let reset=settings.zones.y>0.5 || old.a==0.;
+      let blended=mix(raw,previous.rgb,0.5*settings.timing.z*previous.a);
+      history.previous[index]=vec4f(raw,1.);
+      let delta=clamp((blended-old.rgb)*speed,-limit,limit);
+      let color=select(old.rgb+delta,raw,reset);
+      history.colors[index]=vec4f(color,1.);
+      let weight=f32(layers-layer);
+      composite+=color*weight;
+      total+=weight;
     }
-    let raw=mix(rgb,fine[part],select(0.,0.25,parts>1u))/f32(steps);
-    let old=history.colors[index];
-    let previous=history.previous[index];
-    let reset=settings.zones.y>0.5 || old.a==0.;
-    let blended=mix(raw,previous.rgb,0.5*settings.timing.z*previous.a);
-    history.previous[index]=vec4f(raw,1.);
-    let delta=clamp((blended-old.rgb)*speed,-limit,limit);
-    history.colors[index]=vec4f(select(old.rgb+delta,raw,reset),1.);
+    history.composite[zoneIndex]=vec4f(composite/total,1.);
   }
 }
 
@@ -94,6 +109,15 @@ fn edge(base:u32,t:f32) -> vec3f {
   let far=sampleColor(base,t-2.*radius)+sampleColor(base,t+2.*radius);
   return (sampleColor(base,t)*6.+near*4.+far)/16.;
 }
+// Only the neighboring pair contributes at each distance from the picture.
+fn layered(base:u32,t:f32,depth:f32)->vec3f {
+  let level=depth*(settings.zones.z-1.);
+  let stride=4u*u32(settings.zones.x);
+  let start=base+u32(level)*stride;
+  let inner=edge(start,t);
+  if(fract(level)==0.){return inner;}
+  return mix(inner,edge(start+stride,t),smoothstep(0.,1.,fract(level)));
+}
 fn rim(side:u32,t:f32)->vec3f {
   let p=clamp(t*256.-0.5,0.,255.);
   let i=side*256u+u32(p);
@@ -106,15 +130,16 @@ fn rim(side:u32,t:f32)->vec3f {
   if(all(outside<=vec2f(-1.5))){return vec4f(0.);}
   let uv=p/size;
   let count=u32(settings.zones.x);
-  let h=edge(select(0u,2u*count,uv.y>0.5),uv.x);
-  let v=edge(select(3u*count,count,uv.x>0.5),uv.y);
   let gap=length(max(outside,vec2f(0.)));
+  let depth=clamp(gap/max(4.,size.y*0.16*settings.light.z),0.,1.);
+  let h=layered(select(0u,2u*count,uv.y>0.5),uv.x,depth);
+  let v=layered(select(3u*count,count,uv.x>0.5),uv.y,depth);
   let corner=max(0.25,min(gap*0.6,size.y*0.03));
   let blend=smoothstep(-corner,corner,outside.x-outside.y);
   let sides=settings.sides;
   let weight=mix(select(sides.x,sides.z,uv.y>0.5),select(sides.w,sides.y,uv.x>0.5),blend);
   let exact=mix(rim(select(0u,2u,uv.y>0.5),uv.x),rim(select(3u,1u,uv.x>0.5),uv.y),blend);
-  let fade=smoothstep(0.,max(3.,size.y*0.115*settings.light.z),gap);
+  let fade=smoothstep(0.,max(3.,size.y*(0.115/settings.zones.z)*settings.light.z),gap);
   let color=mix(h,v,blend);
   let gray=dot(color,vec3f(0.2126,0.7152,0.0722));
   let adjusted=clamp((mix(vec3f(gray),color,settings.light.y)-0.5)*settings.shape.w+0.5,vec3f(0.),vec3f(1.));

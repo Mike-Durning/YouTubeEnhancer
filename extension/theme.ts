@@ -104,7 +104,7 @@
     port.onMessage.addListener((data:Palette)=>{
       if(!data) return;
       const {rgb,brightness,bounds}=data;
-      if(Array.isArray(rgb) && [18,24,48,96,192].includes(rgb.length) &&
+      if(Array.isArray(rgb) && [18,24,48,96,192,384].includes(rgb.length) &&
          Number.isFinite(brightness) && brightness>=20 && brightness<=150 &&
          Array.isArray(bounds) && bounds.length===4 && bounds.every(x=>Number.isFinite(x)&&Math.abs(x)<=4) &&
          rgb.every(x=>Number.isFinite(x)&&x>=0&&x<=1.5))

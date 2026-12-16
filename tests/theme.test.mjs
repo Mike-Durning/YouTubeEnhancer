@@ -6,7 +6,9 @@ import {runInNewContext} from 'node:vm';
 const script=name=>readFileSync('dist/unpacked/'+name+'.js','utf8');
 test('zone counts default to High and reject unsupported settings',()=>{
   const normalize=runInNewContext(script('preferences')+'\nnormalizeLight');
-  for(const zones of [12,16,32,64,128]) assert.equal(normalize({zones}).zones,zones);
+  for(const zones of [12,16,32,64,128,256]) assert.equal(normalize({zones}).zones,zones);
+  for(const layers of [1,2,3,4]) assert.equal(normalize({layers}).layers,layers);
+  for(const layers of [-1,0,1.5,5,undefined,'3']) assert.equal(normalize({layers}).layers,2);
   for(const zones of [0,28,undefined,'64',129]) assert.equal(normalize({zones}).zones,32);
 });
 
@@ -57,7 +59,7 @@ test('address bar lets the gradient through and uses the toolbar color on focus'
 });
 test('dark upper right stays independent of a bright middle sidebar',async()=>{
   const write=writer('images');
-  for(const n of [3,4,8,16,32]){
+  for(const n of [3,4,8,16,32,64]){
     const colors=Array.from({length:2*n},(_,i)=>i===n-1||i===n?[0,0,0]:i<n?[0,0,1]:[1,0,0]);
     const images=await write(colors.flat());
     const top=images.theme_frame['linear-gradient'];
@@ -67,4 +69,13 @@ test('dark upper right stays independent of a bright middle sidebar',async()=>{
     assert.match(top,/#000000 80.00%, transparent/);
     assert.match(side,/^180deg, #000000 [^,]+, #eb0000/);
   }
+});
+test('first layer edit leaves the previous snapshot intact for paused comparisons',async()=>{
+  let change;
+  const local={onChanged:{addListener(fn){change=fn}},get:async()=>({})};
+  const observe=runInNewContext(script('preferences')+'\nobserveLight',{browser:{storage:{local}}});
+  const snapshots=[];
+  await observe(options=>snapshots.push(options));
+  change({layers:{newValue:1}});
+  assert.deepEqual(snapshots.map(item=>item.layers),[2,1]);
 });

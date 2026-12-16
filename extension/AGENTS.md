@@ -4,6 +4,7 @@ lighting.ts owns video lifetime. glow.ts owns WebGPU resources. xtask embeds edg
 Window blur must not release the tint or stop the GPU. Use tab and player visibility.
 preferences.ts owns defaults and normalization. popup.ts is the local settings writer. Verify the action on a non-YouTube page and run the --popup test after changing the contract.
 Keep the Gecko ID and GitHub latest update URL stable across releases. Review crates/xtask/src/release.rs for matching validation.
-Keep both 128-entry palettes before the fine edge samples so CPU readback remains bounded. updates.ts checks metadata only. Keep version comparisons aligned with xtask.
+Keep 256 composite entries before both 1,024-entry layer buffers and the fine samples so CPU readback remains bounded. updates.ts checks metadata only. Keep version comparisons aligned with xtask.
 Keep --ye-aspect and the glow canvas in place before measuring the standard player in glow.ts.
 Read only active zones from the shared smoothed palette and enforce white text contrast after brightness adjustments in theme.ts.
+Keep prior preference snapshots immutable. Reset depth history and recapture paused playback when layer or zone count changes.
