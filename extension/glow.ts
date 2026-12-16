@@ -1,5 +1,20 @@
 // One GPU session per visible video. No pixel data is read from the canvas.
 declare const edgeShader:string;
+// Keep neutral scenes neutral. Give colorful segments more influence without
+// letting a single bright HUD element decide the entire edge.
+function themeEdge(values:Float32Array,start:number) {
+  const rgb=[0,0,0];
+  let total=0;
+  for(let i=start;i<start+8;i++){
+    const base=i*4;
+    const r=values[base],g=values[base+1],b=values[base+2];
+    const chroma=Math.max(r,g,b)-Math.min(r,g,b);
+    const weight=1+8*chroma;
+    for(let j=0;j<3;j++) rgb[j]+=values[base+j]*weight;
+    total+=weight;
+  }
+  return rgb.map(value=>value/total);
+}
 async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw Error("No WebGPU adapter");
@@ -108,7 +123,7 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
       render.setBindGroup(0,paintGroup);
       render.draw(3);
       render.end();
-      const read=(publish || options.energy) && !pending && !video.paused && performance.now()-lastRead>=250;
+      const read=(publish || options.energy) && !pending && !video.paused && performance.now()-lastRead>=(publish?125:250);
       if(read) commands.copyBufferToBuffer(colors,0,staging,0,options.energy?512:256);
       device.queue.submit([commands.finish()]);
       const now=performance.now();
@@ -127,11 +142,9 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
           }
           saving=now-stillSince>2000;
         }
-        const palette=Array(6).fill(0);
-        for(let i=0;i<16;i++) for(let channel=0;channel<3;channel++)
-          palette[(i>>3)*3+channel]+=values[i*4+channel]/8;
+        const palette=publish ? [...themeEdge(values,0),...themeEdge(values,8)] : undefined;
         staging.unmap();
-        if(!video.paused && !video.ended && !document.hidden) publish?.(palette);
+        if(palette && !video.paused && !video.ended && !document.hidden) publish?.(palette);
       }).catch(error=>{if(!closed)fail(error)}).finally(()=>{pending=false});
     }
     function configure(next:LightOptions){

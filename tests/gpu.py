@@ -34,7 +34,7 @@ def verify_playback(call,js,move,xpi):
     frozen=current()
     print('Paused tint',frozen,flush=True)
     time.sleep(.6)
-    assert frozen and frozen.startswith('108deg') and current()==frozen
+    assert frozen and frozen.startswith('90deg') and current()==frozen
     assert active()
     # Simulate stale inline dimensions after a sidebar resize.
     assert js("""const v=document.querySelector('video.html5-main-video'),s=v.style;
@@ -56,7 +56,7 @@ def verify_playback(call,js,move,xpi):
     call('/window',dict(handle=original))
     time.sleep(.6)
     assert js("return document.querySelector('#ye-glow')===window.firstGlow")
-    assert current().startswith('108deg')
+    assert current().startswith('90deg')
     print('Window focus change retained session',flush=True)
     call('/window',dict(handle=second))
     call('/window',None,'DELETE')
@@ -72,7 +72,7 @@ def verify_playback(call,js,move,xpi):
     assert not active() and current()=='default'
     js("scrollTo(0,0)")
     time.sleep(2)
-    assert active() and current().startswith('108deg')
+    assert active() and current().startswith('90deg')
     call('/moz/addon/uninstall',dict(id=addon))
     time.sleep(.5)
     assert not active()

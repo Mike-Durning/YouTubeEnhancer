@@ -6,3 +6,4 @@ preferences.ts owns defaults and normalization. popup.ts is the local settings w
 Keep the Gecko ID and GitHub latest update URL stable across releases. Review crates/xtask/src/release.rs for matching validation.
 Keep palette history before the fine edge samples so CPU readback remains bounded. updates.ts checks metadata only. Keep version comparisons aligned with xtask.
 Keep --ye-aspect and the glow canvas in place before measuring the standard player in glow.ts.
+Keep themeEdge on the shared smoothed palette and enforce white text contrast after brightness adjustments in theme.ts.

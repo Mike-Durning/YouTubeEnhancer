@@ -20,9 +20,24 @@
     });
   }
 
-  // Darken both stops so white text and controls remain readable.
+  // Preserve RGB ratios. Only dim colors that would lose contrast with white.
   function stopColor(rgb:number[],brightness:number) {
-    return "#"+rgb.map(value=>Math.min(101,Math.round((21+value*66)*brightness/100)).toString(16).padStart(2,"0")).join("");
+    const linear=(v:number)=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;
+    const readable=(scale:number)=>{
+      const [r,g,b]=rgb.map(v=>linear(Math.round(v*scale*255)/255));
+      return 1.05/(0.05+0.2126*r+0.7152*g+0.0722*b)>=4.6;
+    };
+    let scale=Math.min(brightness/100,1/Math.max(...rgb));
+    if(!readable(scale)){
+      let lo=0,hi=scale;
+      for(let i=0;i<12;i++){
+        const mid=(lo+hi)/2;
+        if(readable(mid)) lo=mid;
+        else hi=mid;
+      }
+      scale=lo;
+    }
+    return "#"+rgb.map(v=>Math.round(v*scale*255).toString(16).padStart(2,"0")).join("");
   }
   async function tint(lease:Lease,values:number[]){
     if(lease.closed) return;
@@ -35,7 +50,7 @@
       return release(lease);
     }
     const top=stopColor(values.slice(0,3),values[6]), right=stopColor(values.slice(3,6),values[6]);
-    const next="108deg, "+top+" 38%, "+right+" 94%";
+    const next="90deg, "+top+" 58%, "+right+" 82%";
     if(next===lease.gradient) return;
     const previous=lease.gradient;
     lease.gradient=next;
