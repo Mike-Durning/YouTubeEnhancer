@@ -49,16 +49,32 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
         try { draw(observed) } catch(error) { fail(error) }
       }
     });
-    cleanup=()=>resize.disconnect();
-    function draw(video:HTMLVideoElement, publish?: (palette:number[])=>void) {
-      const r=video.getBoundingClientRect();
+    // Capture the displayed frame on pause or seek even if the frame cap skipped it.
+    function freeze(){
+      if(!closed && observed?.paused && !observed.ended && !observed.seeking &&
+         observed.readyState>=2 && canvas.isConnected && !document.hidden){
+        try { draw(observed,undefined,true) } catch(error) { fail(error) }
+      }
+    }
+    cleanup=()=>{
+      resize.disconnect();
+      observed?.removeEventListener("pause",freeze);
+      observed?.removeEventListener("seeked",freeze);
+      observed?.style.removeProperty("--ye-aspect");
+    };
+    function draw(video:HTMLVideoElement, publish?: (palette:number[])=>void, capture=false) {
       const player=video.closest<HTMLElement>("#movie_player");
-      if(!player) return;
+      if(!player || !video.videoWidth || !video.videoHeight) return;
+      const ratio=String(video.videoWidth/video.videoHeight);
+      if(video.style.getPropertyValue("--ye-aspect")!==ratio) video.style.setProperty("--ye-aspect",ratio);
+      if(!canvas.isConnected) player.prepend(canvas);
+      const r=video.getBoundingClientRect();
       const {width,height,left,top}=player.getBoundingClientRect();
       if(!width || !height || !r.width || !r.height) return;
-      if(!canvas.isConnected) player.prepend(canvas);
       if(!observed) {
         observed=video;
+        video.addEventListener('pause',freeze);
+        video.addEventListener('seeked',freeze);
         resize.observe(player);
         resize.observe(video);
       }
@@ -73,7 +89,7 @@ async function createGlow(options:LightOptions,fail: (error:unknown)=>void) {
         options.edgeSize/100,options.fadeStart/100,options.fadeCurve/100,options.contrast/100
       ]));
       const commands=device.createCommandEncoder();
-      if(!video.paused){
+      if(!video.paused || capture){
         // External textures expire at the task boundary. Submit synchronously.
         const input=device.createBindGroup({layout:compute.getBindGroupLayout(0),entries:[
           {binding:0,resource:device.importExternalTexture({source:video})},

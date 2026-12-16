@@ -70,7 +70,25 @@ html[ye-watch]:not(:fullscreen) {
 }
 
 /* The canvas extends a texel behind the picture to avoid a dark sampling seam. */
-#movie_player:has(> #ye-glow) .html5-video-container { z-index: 1; }
+/* Size the picture and glow against the same box even during a sidebar drag.
+   YouTube can leave stale inline dimensions and offsets after a resize. */
+html[ye-watch]:not(:fullscreen) ytd-watch-flexy:not([theater]):not([fullscreen])
+#movie_player:not(.ad-showing):has(> #ye-glow) .html5-video-container {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  container-type: size;
+  z-index: 1;
+  & video.html5-main-video {
+    position: absolute !important;
+    inset: 0 !important;
+    margin: auto !important;
+    width: min(100cqw, 100cqh * var(--ye-aspect)) !important;
+    height: min(100cqh, 100cqw / var(--ye-aspect)) !important;
+    object-fit: contain !important;
+  }
+}
 #ye-glow {
   display: block !important;
   position: absolute !important;

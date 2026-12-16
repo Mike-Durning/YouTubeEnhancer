@@ -36,6 +36,15 @@ def verify_playback(call,js,move,xpi):
     time.sleep(.6)
     assert frozen and frozen.startswith('108deg') and current()==frozen
     assert active()
+    # Simulate stale inline dimensions after a sidebar resize.
+    assert js("""const v=document.querySelector('video.html5-main-video'),s=v.style;
+        const saved={width:s.width,height:s.height,top:s.top,left:s.left};
+        Object.assign(s,{width:'320px',height:'180px',top:'0px',left:'0px'});
+        const p=window.firstGlow.getBoundingClientRect(),b=v.getBoundingClientRect();
+        Object.assign(s,saved);
+        const scale=Math.min(p.width/v.videoWidth,p.height/v.videoHeight);
+        return Math.abs(b.width-v.videoWidth*scale)<1 && Math.abs(b.height-v.videoHeight*scale)<1
+            && Math.abs(b.left+b.right-p.left-p.right)<1 && Math.abs(b.top+b.bottom-p.top-p.bottom)<1""")
     js("document.querySelector('video').play()")
     time.sleep(2)
     assert js("return document.querySelector('#ye-glow')===window.firstGlow && !document.querySelector('video').paused")

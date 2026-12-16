@@ -5,3 +5,4 @@ Window blur must not release the tint or stop the GPU. Use tab and player visibi
 preferences.ts owns defaults and normalization. popup.ts is the local settings writer. Verify the action on a non-YouTube page and run the --popup test after changing the contract.
 Keep the Gecko ID and GitHub latest update URL stable across releases. Review crates/xtask/src/release.rs for matching validation.
 Keep palette history before the fine edge samples so CPU readback remains bounded. updates.ts checks metadata only. Keep version comparisons aligned with xtask.
+Keep --ye-aspect and the glow canvas in place before measuring the standard player in glow.ts.

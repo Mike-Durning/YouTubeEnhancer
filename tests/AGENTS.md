@@ -3,3 +3,4 @@ Use --gpu for a headed Nightly check in an isolated profile. Headless adapter ab
 The GPU check distinguishes a second window gaining focus from switching tabs within the same window.
 --popup uses a test-only XPI in target to open the packaged settings document while a live player stays visible.
 Run node --test tests/updates.test.mjs after packaging to check popup release comparisons without hitting GitHub.
+The GPU test also forces stale inline video dimensions while paused and checks the picture against the canvas bounds.

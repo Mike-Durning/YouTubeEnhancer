@@ -100,11 +100,13 @@ fn rim(side:u32,t:f32)->vec3f {
   let weight=mix(select(sides.x,sides.z,uv.y>0.5),select(sides.w,sides.y,uv.x>0.5),blend);
   let exact=mix(rim(select(0u,2u,uv.y>0.5),uv.x),rim(select(3u,1u,uv.x>0.5),uv.y),blend);
   let fade=smoothstep(0.,max(3.,size.y*0.115*settings.light.z),gap);
-  let color=mix(exact,mix(h,v,blend),fade);
+  let color=mix(h,v,blend);
   let gray=dot(color,vec3f(0.2126,0.7152,0.0722));
-  let rgb=clamp((mix(vec3f(gray),color,settings.light.y)-0.5)*settings.shape.w+0.5,vec3f(0.),vec3f(1.));
+  let adjusted=clamp((mix(vec3f(gray),color,settings.light.y)-0.5)*settings.shape.w+0.5,vec3f(0.),vec3f(1.));
   let falloff=max(1.,size.y*0.17)*settings.light.z;
   let distance=max(0.,length(max(outside,vec2f(0.)))/falloff-2.*settings.shape.y);
-  let alpha=min(1.,weight*settings.light.x*mix(1.,0.56*exp(-pow(distance,settings.shape.z)),fade));
+  // Color controls affect the halo progressively. Preserve the source at the join.
+  let rgb=mix(exact,adjusted,fade);
+  let alpha=weight*mix(min(1.,settings.light.x),min(1.,settings.light.x*0.56*exp(-pow(distance,settings.shape.z))),fade);
   return vec4f(rgb*alpha,alpha);
 }
