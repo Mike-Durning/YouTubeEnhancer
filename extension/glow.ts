@@ -1,5 +1,6 @@
 // One GPU session per visible video. No pixel data is read from the canvas.
 declare const edgeShader:string;
+const themeRate=15;
 async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fail: (error:unknown)=>void) {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw Error("No WebGPU adapter");
@@ -31,7 +32,10 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
     const sampler = device.createSampler({magFilter:"linear",minFilter:"linear"});
     const colors = device.createBuffer({size:53248,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
     const box = device.createBuffer({size:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-    const staging = device.createBuffer({size:4096,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+    // Mapping can span more than one frame. Never wait for a slot or queue stale palettes.
+    const available=Array.from({length:3},()=>device.createBuffer({
+      size:4096,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST
+    }));
     const paintGroup = device.createBindGroup({layout:paint.getBindGroupLayout(0),entries:[
       {binding:3,resource:{buffer:colors}}, {binding:4,resource:{buffer:box}}
     ]});
@@ -43,7 +47,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       return {zones:paletteZones,layers:paletteLayers,fps:timestamps.filter(t=>t>now-1000).length,width:canvas.width,height:canvas.height,saving};
     }
     let paletteZones=0, paletteLayers=0, refresh=false;
-    let pending=false, lastRead=-Infinity;
+    let nextRead=0,lastSample=0,serial=0,accepted=0;
     let observed:HTMLVideoElement | undefined;
     const resize = new ResizeObserver(()=>{
       if(!closed && observed?.paused && canvas.isConnected) {
@@ -82,16 +86,19 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       const w=Math.ceil(width*options.resolution/100), h=Math.ceil(height*options.resolution/100);
       if(canvas.width!==w) canvas.width=w;
       if(canvas.height!==h) canvas.height=h;
+      const start=performance.now();
+      const elapsed=Math.max(1,Math.min(100,start-lastSample));
       device.queue.writeBuffer(box,0,new Float32Array([
         (r.left-left)*w/width,(r.top-top)*h/height,r.width*w/width,r.height*h/height,
         options.brightness/100, options.saturation/100, options.spread/100, options.blur/100,
         +options.top,+options.right,+options.bottom,+options.left,
         options.smoothing/100,options.flicker/100,options.blending/100,+options.bars,
         options.edgeSize/100,options.fadeStart/100,options.fadeCurve/100,options.contrast/100,
-        options.zones/4,+(paletteZones!==options.zones || paletteLayers!==options.layers),options.layers,0
+        options.zones/4,+(paletteZones!==options.zones || paletteLayers!==options.layers),options.layers,elapsed
       ]));
       const commands=device.createCommandEncoder();
       if(!video.paused || capture){
+        lastSample=start;
         paletteZones=options.zones;
         paletteLayers=options.layers;
         // External textures expire at the task boundary. Submit synchronously.
@@ -114,10 +121,10 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       render.end();
       const {zones,layers}=options;
       const bytes=zones*(options.energy?16:8);
-      const read=!pending && (refresh || (!video.paused && (publish || options.energy) &&
-        performance.now()-lastRead>=(publish?100:250)));
-      const preview=refresh && read;
-      if(read){
+      const due=refresh || (!video.paused && (publish || options.energy) && start>=nextRead);
+      const staging=due ? available.pop() : undefined;
+      const preview=refresh;
+      if(staging){
         refresh=false;
         commands.copyBufferToBuffer(colors,0,staging,0,bytes);
       }
@@ -125,11 +132,14 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       const now=performance.now();
       timestamps.push(now);
       while(timestamps.length && timestamps[0]<=now-1000) timestamps.shift();
-      if(!read) return;
-      pending=true;
-      lastRead=performance.now();
+      if(!staging) return;
+      const ticket=++serial;
+      const interval=publish?1000/themeRate:250;
+      nextRead=(start-nextRead>interval*0.5?start:nextRead)+interval;
       staging.mapAsync(GPUMapMode.READ).then(()=>{
         if(closed) return;
+        if(ticket<=accepted){staging.unmap();return;}
+        accepted=ticket;
         const values=new Float32Array(staging.getMappedRange(0,bytes));
         if(options.energy && bytes===zones*16 && zones===options.zones && layers===options.layers){
           if(!reference || values.some((v,i)=>Math.abs(v-reference![i])>0.015)){
@@ -146,7 +156,7 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
         if(palette.length && (!video.paused || preview) && !video.ended && !document.hidden)
           onPalette(palette);
       }).catch(error=>{if(!closed)fail(error)}).finally(()=>{
-        pending=false;
+        available.push(staging);
         if(!closed && refresh && observed?.paused) freeze();
       });
     }
@@ -156,7 +166,8 @@ async function createGlow(options:LightOptions,onPalette:(rgb:number[])=>void,fa
       saving=false;
       reference=undefined;
       if(changed){
-        lastRead=-Infinity;
+        nextRead=0;
+        accepted=serial;
         if(observed?.paused && !closed && canvas.isConnected){
           refresh=true;
           freeze();

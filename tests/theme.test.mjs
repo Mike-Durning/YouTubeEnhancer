@@ -12,14 +12,14 @@ test('zone counts default to High and reject unsupported settings',()=>{
   for(const zones of [0,28,undefined,'64',129]) assert.equal(normalize({zones}).zones,32);
 });
 
-function writer(field="sidebar"){
+function writer(field="sidebar",history=[]){
   let connect,send,actual={colors:null,images:null,properties:null};
   const event={addListener(){}};
   const browser={
     runtime:{onConnect:{addListener(fn){connect=fn}}},
     tabs:{onActivated:event,onRemoved:event,query:async()=>[{id:1,width:800,height:900}]},
     windows:{get:async()=>({width:1000,height:1000})},
-    theme:{onUpdated:event,getCurrent:async()=>actual,update:async(_,theme)=>{actual=theme}}
+    theme:{onUpdated:event,getCurrent:async()=>actual,update:async(_,theme)=>{actual=theme;history.push(theme.colors.sidebar)}}
   };
   runInNewContext(script('theme'),{browser});
   connect({name:'video-edges',sender:{frameId:0,tab:{id:1,windowId:2}},
@@ -78,4 +78,19 @@ test('first layer edit leaves the previous snapshot intact for paused comparison
   await observe(options=>snapshots.push(options));
   change({layers:{newValue:1}});
   assert.deepEqual(snapshots.map(item=>item.layers),[2,1]);
+});
+test('fresh profiles use fast defaults while stored settings and presets win',()=>{
+  const normalize=runInNewContext(script('preferences')+'\nnormalizeLight');
+  const config={fps:60,smoothing:15,flicker:20,blending:0,layers:2,zones:32};
+  const saved={fps:15,smoothing:50,flicker:50,blending:60,layers:3,zones:128};
+  for(const input of [{},saved]){
+    const result=normalize(input);
+    for(const [key,value] of Object.entries({...config,...input})) assert.equal(result[key],value);
+  }
+});
+test('a burst of queued colors applies the latest palette only',async()=>{
+  const history=[];
+  const write=writer('sidebar',history);
+  await Promise.all([write([1,0,0]),write([0,1,0]),write([0,0,1])]);
+  assert.deepEqual(history,['#0000ff']);
 });

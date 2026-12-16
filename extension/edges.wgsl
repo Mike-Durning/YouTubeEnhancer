@@ -22,6 +22,39 @@ fn inset(side:u32)->f32{
   for(var k=0u;k<8u;k++){lo=min(lo,matte[side*8u+k]);}
   return lo;
 }
+fn magnitude(v:vec3f)->f32 {
+  let d=abs(v);
+  return max(d.x,max(d.y,d.z));
+}
+// Compare consecutive raw samples with the displayed color. A large luminance
+// excursion must persist for a second sample before it gets the fast cut path.
+fn filtered(index:u32,raw:vec3f)->vec3f {
+  let old=history.colors[index];
+  let prev=history.previous[index];
+  let dt=settings.zones.w;
+  let delta=raw-old.rgb;
+  let change=magnitude(delta);
+  let stable=magnitude(raw-prev.rgb)<0.16;
+  let confirmed=change>0.28 && stable;
+  let flicker=settings.timing.y;
+  let jump=abs(dot(delta,vec3f(0.2126,0.7152,0.0722)));
+  let suspect=jump>0.32 && !stable && prev.a<=1. && flicker>0.;
+  let reset=settings.zones.y>0.5 || old.a==0.;
+  history.previous[index]=vec4f(raw,select(1.,2.,suspect && !reset));
+  if(reset){return raw;}
+  let blend=select(0.5*settings.timing.z,0.,prev.a>1.);
+  let desired=mix(raw,prev.rgb,blend);
+  let smoothing=settings.timing.x;
+  let tau=1.+smoothing*(95.+260.*smoothing);
+  let motion=smoothstep(0.035,0.33,change);
+  let fast=select(1.-0.7*motion,0.12,confirmed);
+  let alpha=1.-exp(-dt/(tau*fast));
+  let limit=mix(1.,0.035,flicker)*dt/16.667;
+  let adjustment=clamp((desired-old.rgb)*alpha,vec3f(-limit),vec3f(limit));
+  if(suspect){return old.rgb+adjustment*(1.-0.95*min(1.,flicker*5.));}
+  return old.rgb+adjustment;
+}
+
 @compute @workgroup_size(32)
 fn sampleEdges(@builtin(local_invocation_index) i:u32) {
   let side = i / 8u;
@@ -49,14 +82,17 @@ fn sampleEdges(@builtin(local_invocation_index) i:u32) {
     let t=(f32(n%256u)+0.5)/256.;
     let uv=orient(side,mix(ends,1.-ends,t),offset+0.001);
     let pixel=textureSampleBaseClampToEdge(movie,linearSampler,uv);
-    history.rim[n]=pixel;
+    // Retain exact spatial detail, but damp isolated bright/dark rim impulses too.
+    let last=history.rim[n];
+    let jump=abs(dot(pixel.rgb-last.rgb,vec3f(0.2126,0.7152,0.0722)));
+    let hold=last.a==1. && settings.zones.y==0. && jump>0.32 && settings.timing.y>0.;
+    let rimColor=mix(pixel.rgb,last.rgb,select(0.,0.95*min(1.,settings.timing.y*5.),hold));
+    history.rim[n]=vec4f(rimColor,select(1.,2.,hold));
     if(parts>1u){fine[k/steps]+=pixel.rgb;}
   }
   // Subdivide the original lanes while keeping the same total depth sample budget.
   if(i%8u>=count){return;}
   let layers=u32(settings.zones.z);
-  let speed=pow(0.0484,settings.timing.x*settings.timing.x);
-  let limit=vec3f(mix(1.,0.045,settings.timing.y)*speed);
   for(var part=0u;part<parts;part++){
     let zone=(i%8u)*parts+part;
     let zoneIndex=side*count+zone;
@@ -76,13 +112,7 @@ fn sampleEdges(@builtin(local_invocation_index) i:u32) {
         rgb+=textureSampleBaseClampToEdge(movie,linearSampler,uv).rgb;
       }
       let raw=mix(rgb/f32(columns*rows),fine[part]/f32(steps),select(0.,0.25,parts>1u && layer==0u));
-      let old=history.colors[index];
-      let previous=history.previous[index];
-      let reset=settings.zones.y>0.5 || old.a==0.;
-      let blended=mix(raw,previous.rgb,0.5*settings.timing.z*previous.a);
-      history.previous[index]=vec4f(raw,1.);
-      let delta=clamp((blended-old.rgb)*speed,-limit,limit);
-      let color=select(old.rgb+delta,raw,reset);
+      let color=filtered(index,raw);
       history.colors[index]=vec4f(color,1.);
       let weight=f32(layers-layer);
       composite+=color*weight;

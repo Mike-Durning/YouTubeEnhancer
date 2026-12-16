@@ -8,3 +8,4 @@ Keep 256 composite entries before both 1,024-entry layer buffers and the fine sa
 Keep --ye-aspect and the glow canvas in place before measuring the standard player in glow.ts.
 Read only active zones from the shared smoothed palette and enforce white text contrast after brightness adjustments in theme.ts.
 Keep prior preference snapshots immutable. Reset depth history and recapture paused playback when layer or zone count changes.
+Preserve the elapsed-time uniform and per-zone impulse markers. Keep staging bounded and drop stale readbacks and pending theme colors.

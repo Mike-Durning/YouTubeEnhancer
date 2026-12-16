@@ -101,14 +101,22 @@
     const lease:Lease={windowId:tab.windowId,tabId:tab.id,port,closed:false};
     leases.set(tab.windowId,lease);
     port.onDisconnect.addListener(()=>release(lease));
+    // While Firefox is applying a theme, retain only the most recent pending colors.
+    let latest:Palette|undefined;
     port.onMessage.addListener((data:Palette)=>{
       if(!data) return;
       const {rgb,brightness,bounds}=data;
       if(Array.isArray(rgb) && [18,24,48,96,192,384].includes(rgb.length) &&
          Number.isFinite(brightness) && brightness>=20 && brightness<=150 &&
          Array.isArray(bounds) && bounds.length===4 && bounds.every(x=>Number.isFinite(x)&&Math.abs(x)<=4) &&
-         rgb.every(x=>Number.isFinite(x)&&x>=0&&x<=1.5))
-        enqueue(()=>tint(lease,data));
+         rgb.every(x=>Number.isFinite(x)&&x>=0&&x<=1.5)){
+        if(!latest) enqueue(async()=>{
+          const frame=latest!;
+          latest=undefined;
+          await tint(lease,frame);
+        });
+        latest=data;
+      }
     });
   });
   browser.tabs.onActivated.addListener(({windowId,tabId})=>{

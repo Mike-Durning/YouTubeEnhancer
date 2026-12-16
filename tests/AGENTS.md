@@ -5,3 +5,4 @@ The GPU check distinguishes a second window gaining focus from switching tabs wi
 Run node --test tests/updates.test.mjs after packaging to check popup release comparisons without hitting GitHub.
 The GPU test also forces stale inline video dimensions while paused and checks the picture against the canvas bounds.
 Run node --test tests/theme.test.mjs after packaging to check zone and layer normalization, layered gradients and theme contrast.
+Theme tests also cover explicit preference overrides and coalescing queued Firefox color updates. Measure rendered latency separately from submission counts.

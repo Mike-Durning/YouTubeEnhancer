@@ -10,6 +10,8 @@ Open Firefox’s Extensions menu and click the YouTubeEnhancer icon or name on a
 
 **Basic** controls brightness, saturation, spread, blur, smoothing, the glow frame cap, each edge and browser tint intensity. The browser switch is independent of the four page edges. Set brightness to zero to hide the page glow.
 
+New profiles use a 60 fps cap, 15% smoothing, 20% flicker reduction and 0% frame blending. Changes in edge colors are filtered by elapsed time. Large persistent changes catch up faster than small variations. A sudden brightness change gets a one-sample check to soften flashes. This applies only to the ambient effect. Existing saved values and presets take precedence. The browser theme targets 15 updates per second. Actual rates depend on video callbacks, WebGPU and Firefox.
+
 **Advanced → Lighting zones** splits the glow evenly across all four edges. Choose 12 Low, 16 Medium, 32 High (default), 64 Ultra, 128 Experimental or 256 Maximum. Changes preview live and are saved with presets. Firefox uses the top and right zones for a horizontal toolbar gradient and a vertical right-hand tab gradient. Placement assumes the sidebar is on the right and is approximate near window borders.
 
 **Lighting layers** defaults to 2 and accepts 1 through 4. Each layer samples a different depth within Edge size. The glow transitions from the outermost video pixels near the picture to deeper samples farther away. Firefox mixes the layers per zone, giving more weight to the edge. For faster color changes, lower Smoothing or Frame blending. Higher Flicker reduction limits sudden changes.

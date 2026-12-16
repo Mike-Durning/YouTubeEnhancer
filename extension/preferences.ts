@@ -1,9 +1,9 @@
 // Flat storage keys let separate popup windows change different controls independently.
 declare const browser: any;
 const lightDefaults={
-  brightness:100, saturation:100, spread:100, blur:40, smoothing:50, fps:15,
+  brightness:100, saturation:100, spread:100, blur:40, smoothing:15, fps:60,
   top:true, right:true, bottom:true, left:true, theme:true, intensity:100,
-  edgeSize:8, fadeStart:0, fadeCurve:100, contrast:100, flicker:50, blending:0,
+  edgeSize:8, fadeStart:0, fadeCurve:100, contrast:100, flicker:20, blending:0,
   zones:32,layers:2,resolution:25, energy:false, bars:false, themeSaturation:100, themeBrightness:100
 };
 type LightOptions=typeof lightDefaults;
