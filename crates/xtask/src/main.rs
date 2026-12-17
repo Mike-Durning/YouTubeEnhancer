@@ -15,10 +15,11 @@ use std::{
     process::Command,
 };
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
-const FILES: [&str; 14] = [
+const FILES: [&str; 15] = [
     "manifest.json",
     "watch.css",
     "quality.js",
+    "captions.js",
     "watch.js",
     "glow.js",
     "lighting.js",
@@ -102,6 +103,7 @@ fn main() -> std::io::Result<()> {
         }
         for name in [
             "quality",
+            "captions",
             "watch",
             "glow",
             "lighting",

@@ -1,4 +1,5 @@
 Inherits ../AGENTS.md. watch.ts owns navigation and startup lifetime. quality.ts adapts page values to the Wasm ABI. Scope layout changes to watch pages and run tests/firefox.py.
+captions.ts owns per-video CC state. Keep trusted manual overrides independent of quality and reuse the watch timer and player identity check.
 Keep responsive sizing in watch.css. Verify resizing in both directions without moving or hiding secondary content.
 lighting.ts owns video lifetime. glow.ts owns WebGPU resources. xtask embeds edges.wgsl into glow.js. Preserve the packed top/right/bottom/left ordering and WebGPU-only behavior. theme.ts is the sole native theme writer. Preserve the empty-theme guard and per-window release checks. Verify native rendering after removal.
 Window blur must not release the tint or stop the GPU. Use tab and player visibility.

@@ -14,7 +14,10 @@ class Fixture(BaseHTTPRequestHandler):
         <ytd-app><div id="masthead-container"><input></div>
         <div id="page-manager"><ytd-watch-flexy><div id="primary"><div id="player">
         <div id="movie_player"><button class="ytp-size-button" onclick="window.modeClicked=true;document.querySelector('ytd-watch-flexy').toggleAttribute('theater')">T</button>
+        <button id="cc" class="ytp-subtitles-button" aria-pressed="true" onclick="clicks++;this.ariaPressed=String(this.ariaPressed!=='true')">CC</button>
+        <button class="ytp-settings-menu" onclick="cc.click()">Track</button>
         </div></div><footer>Channel<div style="width:calc(100vw + 300px);height:10px">wide</div></footer></div></ytd-watch-flexy></div></ytd-app>
+        <script>window.clicks=0;document.onkeydown=e=>{if(e.key==='c')cc.click()}</script>
         <script>let q='hd720';Object.assign(document.querySelector('#movie_player'),{
         getVideoData:()=>({video_id:new URL(location.href).searchParams.get('v')}),
         getAvailableQualityLevels:()=>['hd720','hd1080','hd2160'],
@@ -57,6 +60,42 @@ try:
     elif '--gpu' in sys.argv:
         from gpu import verify_playback
         verify_playback(call,js,move,xpi)
+    elif '--captions' in sys.argv:
+        call('/moz/addon/install',dict(path=str(xpi),temporary=True))
+        call('/url',dict(url='https://www.youtube.com/watch?v=jNQXAC9IVRw'))
+        control="""const p=document.querySelector('#movie_player:not(.ad-showing)');
+            const b=p?.querySelector('button.ytp-subtitles-button');"""
+        # Simulate a watch transition on a fully initialized, real player.
+        time.sleep(6)
+        move(300)
+        if js("return document.querySelector('video')?.paused"):
+            call('/actions',dict(actions=[dict(type='pointer',id='mouse',actions=[
+                dict(type='pointerDown',button=0),dict(type='pointerUp',button=0)])]))
+        for _ in range(40):
+            if js(control+"return !!b && p.getVideoData()?.video_id==='jNQXAC9IVRw'"): break
+            time.sleep(.5)
+        else:
+            raise AssertionError('No matching non-ad player with CC')
+        print('Player:',js(probe),flush=True)
+        js(control+"""const url=location.href;
+            history.replaceState(history.state,'','/');
+            document.dispatchEvent(new Event('yt-navigate-finish'));
+            history.replaceState(history.state,'',url);
+            if (b.ariaPressed==='false') b.click()""")
+        time.sleep(1)
+        assert js(control+"return b?.ariaPressed")=='true'
+        js("document.dispatchEvent(new Event('yt-navigate-finish'))")
+        time.sleep(1)
+        assert js(control+"return b?.ariaPressed")=='false'
+        print('Live CC changed from on to off',flush=True)
+        js(control+"p.focus()")
+        call('/actions',dict(actions=[dict(type='key',id='keyboard',actions=[
+            dict(type='keyDown',value='c'),dict(type='keyUp',value='c')])]))
+        time.sleep(.3)
+        print('After C:',js(control+"return [document.activeElement.id,b?.ariaPressed,p?.getPlayerState()]"),flush=True)
+        time.sleep(4)
+        assert js(control+"return b?.ariaPressed")=='true'
+        print('Live C shortcut kept captions on')
     elif '--live' in sys.argv:
         call('/moz/addon/install',dict(path=str(xpi),temporary=True))
         call('/url',dict(url='https://www.youtube.com/watch?v=aqz-KE-bpKQ'))
@@ -73,6 +112,8 @@ try:
         move(300)
         result=js(probe)
         print('Live:',result,flush=True)
+        print('Captions:',js("""const b=document.querySelector('#movie_player .ytp-subtitles-button');
+            return [b?.ariaPressed,b?.disabled,b?.title]"""),flush=True)
         print('Columns:',js("""return ['#primary','#secondary','#player','#player-container-inner','video','#owner'].map(s=>{
             const r=document.querySelector(s)?.getBoundingClientRect();return [s,r?.top,r?.left,r?.width,r?.height]})"""))
         assert js("return document.documentElement.scrollWidth === document.documentElement.clientWidth")
@@ -124,6 +165,13 @@ try:
         assert js('return scrollX') == 0
         assert result[9] is False and not js('return window.modeClicked')
         assert result[1:6]==[True,-56,result[4],result[4],'hd1080']
+        assert js('return [cc.ariaPressed,clicks]')==['false',1]
+        def click_control(selector):
+            element=call('/element',dict(using='css selector',value=selector))
+            call('/element/'+next(iter(element.values()))+'/click',{})
+            time.sleep(.7)
+            assert js("return cc.ariaPressed")=='true'
+        click_control('#cc')
         move(2)
         assert js(probe)[2]==0
         js("document.querySelector('input').focus()")
@@ -135,6 +183,29 @@ try:
         js("q='hd720'; history.pushState({},'', '/watch?v=b');document.dispatchEvent(new Event('yt-navigate-finish'))")
         time.sleep(1)
         assert js(probe)[5]=='hd1080'
+        assert js("return cc.ariaPressed")=='false'
+        call('/actions',dict(actions=[dict(type='key',id='keyboard',actions=[
+            dict(type='keyDown',value='c'),dict(type='keyUp',value='c')])]))
+        time.sleep(.7)
+        assert js("return cc.ariaPressed")=='true'
+        js("""window.nextVideo=id=>{history.pushState({},'', '/watch?v='+id);
+            document.dispatchEvent(new Event('yt-navigate-finish'))};
+            movie_player.classList.add('ad-showing');nextVideo('ad')""")
+        time.sleep(.5)
+        assert js("return cc.ariaPressed")=='true'
+        js("cc.disabled=true;movie_player.classList.remove('ad-showing')")
+        time.sleep(.5)
+        assert js("return cc.ariaPressed")=='true'
+        js("cc.disabled=false")
+        time.sleep(.7)
+        assert js("return cc.ariaPressed")=='false'
+        click_control('.ytp-settings-menu')
+        before=js("cc.ariaPressed='false';nextVideo('late');return window.clicks")
+        time.sleep(.7)
+        assert js("return [cc.ariaPressed,window.clicks]")==['false',before]
+        js("cc.ariaPressed='true'")
+        time.sleep(.7)
+        assert js("return [cc.ariaPressed,window.clicks]")==['false',before+1]
         assert not js('return window.modeClicked')
         js("history.pushState({},'', '/');document.dispatchEvent(new Event('yt-navigate-finish'))")
         time.sleep(.4)

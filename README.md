@@ -4,6 +4,8 @@ A Firefox extension for desktop YouTube watch pages. The standard player uses th
 
 At startup each video requests standard 1080p. If missing after four seconds, the extension prefers the highest recognized lower resolution. Opening player settings stops further selection for that video. The extension relies on undocumented YouTube controls. It cannot guarantee uninterrupted HD playback or override unavailable formats. It leaves fullscreen to YouTube.
 
+Each new watch video starts with captions off when YouTube exposes its CC control. Turn them on with CC, the C key or the settings menu to keep them on for that video. The next video defaults to off again, including autoplay and playlists.
+
 ## Lighting controls
 
 Open Firefox’s Extensions menu and click the YouTubeEnhancer icon or name on any page. Adjustments save automatically in this Firefox profile and update open YouTube players. The illustrated scene previews the glow. Motion and performance changes are visible during playback.
@@ -42,6 +44,7 @@ cargo run -p xtask -- package
 cargo run -p xtask -- verify
 python tests/firefox.py
 python tests/firefox.py --live
+python tests/firefox.py --captions
 python tests/firefox.py --gpu
 python tests/firefox.py --popup
 node --test tests/updates.test.mjs
