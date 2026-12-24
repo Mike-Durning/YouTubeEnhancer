@@ -8,4 +8,4 @@ Run node --test tests/updates.test.mjs after packaging to check popup release co
 The GPU test also forces stale inline video dimensions while paused and checks the picture against the canvas bounds.
 Run node --test tests/theme.test.mjs after packaging to check zone and layer normalization, layered gradients and theme contrast.
 Theme tests also cover explicit preference overrides and coalescing queued Firefox color updates. Measure rendered latency separately from submission counts.
-The popup check covers 15/30 Hz switching, disabled state, reset and preset restoration.
+The popup check uses YouTube’s F shortcut to verify default fullscreen shutdown and live opt-in. It also covers 15/30 Hz switching, disabled state, reset and preset restoration.

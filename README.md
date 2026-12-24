@@ -12,6 +12,8 @@ Open Firefox’s Extensions menu and click the YouTubeEnhancer icon or name on a
 
 **Basic** controls brightness, saturation, spread, blur, smoothing, the glow frame cap, each edge and browser tint intensity. The browser switch is independent of the four page edges. Set brightness to zero to hide the page glow.
 
+**Basic → Ambient light in fullscreen** is off by default. Entering YouTube fullscreen releases the lighting GPU session and browser tint. Turn the switch on to light the margins around the picture during fullscreen playback. A picture that fills the screen leaves no visible margins, but lighting still uses GPU resources when enabled. Theater mode outside fullscreen stays unlit. Presets save the switch.
+
 New profiles use a 60 fps cap, 15% smoothing, 20% flicker reduction and 0% frame blending. Changes in edge colors are filtered by elapsed time. Large persistent changes catch up faster than small variations. A sudden brightness change gets a one-sample check to soften flashes. This applies only to the ambient effect. Existing saved values and presets take precedence. **Advanced → Browser theme → Update rate** switches live between 15 Hz (default) and 30 Hz. The counter shows completed theme updates over the last second. Repeated colors, a lower glow frame cap and energy saving can reduce this count. The setting saves with presets. Actual rates depend on video callbacks, WebGPU and Firefox.
 
 **Advanced → Lighting zones** splits the glow evenly across all four edges. Choose 12 Low, 16 Medium, 32 High (default), 64 Ultra, 128 Experimental or 256 Maximum. Changes preview live and are saved with presets. Firefox uses the top and right zones for a horizontal toolbar gradient and a vertical right-hand tab gradient. Placement assumes the sidebar is on the right and is approximate near window borders.
@@ -24,7 +26,7 @@ Save the current settings under a unique preset name. Select a preset to apply i
 
 ## WebGPU ambient light
 
-During playback the player margins pick up softly changing colors from the nearest video edges. The effect needs a visible standard watch page with an accessible video texture in Firefox Nightly. A video filling the entire player leaves no margins for light. Pause holds the last colors. Leaving the tab releases the GPU session. Unsupported adapters and protected videos keep the usual layout and quality controls. There is no alternate renderer.
+During playback the player margins pick up softly changing colors from the nearest video edges. The effect needs a visible watch page with an accessible video texture in Firefox Nightly. A video filling the entire player leaves no margins for light. Pause holds the last colors. Leaving the tab releases the GPU session. Unsupported adapters and protected videos keep the usual layout and quality controls. There is no alternate renderer.
 
 The theme permission lets the foreground window blend top and right video colors into Firefox's shared background. This runs only when Nightly reports no theme colors, images or properties. An existing custom theme skips tinting. Pausing keeps the tint. Switching applications keeps it active while the tab remains visible. Ending playback, leaving the tab or scrolling the player out of view releases it. See tests/theme-restoration.md for the Nightly checks.
 

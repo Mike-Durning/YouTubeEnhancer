@@ -75,8 +75,9 @@
 
   function sync(){
     const id=location.pathname==="/watch" ? new URL(location.href).searchParams.get("v") : null;
+    const full=document.fullscreenElement;
     if(!id || navigating || suspended || document.hidden ||
-       document.fullscreenElement || !due || failedId===id) {
+       (full && !options.fullscreenGlow) || !due || failedId===id) {
       visibility.disconnect();
       mode.disconnect();
       target=undefined;
@@ -86,9 +87,9 @@
     const watch=document.querySelector("ytd-watch-flexy:not([hidden])");
     mode.disconnect();
     if(watch) mode.observe(watch,{attributes:true,attributeFilter:["theater"]});
-    const video=document.querySelector<HTMLVideoElement>(
-      "ytd-watch-flexy:not([hidden]):not([theater]) #movie_player:not(.ad-showing) video.html5-main-video"
-    );
+    const player=watch?.querySelector("#movie_player:not(.ad-showing)");
+    const eligible=player && (full ? full.contains(player) : !watch?.hasAttribute("theater"));
+    const video=eligible ? player.querySelector<HTMLVideoElement>("video.html5-main-video") : null;
     if(target!==video) {
       visibility.disconnect();
       target=video??undefined;
@@ -116,7 +117,7 @@
       session.frame=0;
       if(!video.isConnected || document.hidden || video.ended ||
          location.pathname!=="/watch" || new URL(location.href).searchParams.get("v")!==id ||
-         video.closest("[theater],.ad-showing") || video.mediaKeys) return stop();
+         video.closest(".ad-showing") || (!document.fullscreenElement && video.closest("[theater]")) || video.mediaKeys) return stop();
       if(video.paused) return;
       try {
         if(session.glow!.isSaving() ? now-session.last>=500 : due!(now-session.last,options.fps)){
@@ -149,6 +150,7 @@
   const ready=observeLight(next=>{
     const prev=options;
     options=next;
+    if(next.fullscreenGlow!==prev.fullscreenGlow && document.fullscreenElement) sync();
     const session=current;
     if(!session) return;
     try {

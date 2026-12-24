@@ -11,6 +11,9 @@ browser.runtime.onMessage.addListener(async request=>{
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   item('advancedTab').click();
   if(item('zones').value!=='32'||item('layers').value!=='2') return false;
+  const full=item('fullscreenGlow');
+  if(full.checked) return false;
+  full.click();
   const rate=item('themeRate');
   if(rate.value!=='15') return false;
   item('theme').click();
@@ -43,11 +46,11 @@ browser.runtime.onMessage.addListener(async request=>{
   await pause(400);
   item('reset').click();
   await pause(400);
-  if(rate.value!=='15') return false;
+  if(full.checked || rate.value!=='15') return false;
   item('presets').value='Sunset';
   item('presets').dispatchEvent(new Event('change'));
   await pause(400);
-  if(rate.value!=='30'||item('zones').value!=='256'||item('layers').value!=='4'||!item('bars').checked || !item('energy').checked || item('top').checked) return false;
+  if(!full.checked || rate.value!=='30'||item('zones').value!=='256'||item('layers').value!=='4'||!item('bars').checked || !item('energy').checked || item('top').checked) return false;
   for(const [id,value] of Object.entries({resolution:50,fps:10,contrast:85,themeBrightness:120})){
     item(id).value=value;
     item(id).dispatchEvent(new Event('input',{bubbles:true}));
@@ -91,9 +94,18 @@ def verify_settings(call, js, xpi):
         if js("return !!document.querySelector('#ye-glow')"):break
     before=js("return document.querySelector('#ye-glow')?.width")
     assert before, js("const v=document.querySelector('video');return [document.title,v?.currentTime,v?.paused,document.querySelector('#movie_player')?.className,document.querySelector('.ytp-error-content-wrap')?.innerText?.slice(0,100)]")
+    def toggle_fullscreen():
+        call('/actions',dict(actions=[dict(type='key',id='keyboard',actions=[
+            dict(type='keyDown',value='f'),dict(type='keyUp',value='f')])]))
+        time.sleep(1.5)
+    toggle_fullscreen()
+    assert js("return !!document.fullscreenElement && !document.querySelector('#ye-glow')")
     js("document.dispatchEvent(new Event('exercise'))")
     time.sleep(7)
     assert js("return document.documentElement.dataset.exercised")=='true'
+    assert js("return !!document.fullscreenElement && document.querySelector('#ye-glow')?.clientWidth>0")
+    toggle_fullscreen()
+    assert js("return !document.fullscreenElement")
     after=js("return document.querySelector('#ye-glow')?.width")
     print('Live render width',before,after,flush=True)
     assert abs(before*2-after)<=1

@@ -4,7 +4,7 @@ const lightDefaults={
   brightness:100, saturation:100, spread:100, blur:40, smoothing:15, fps:60,
   top:true, right:true, bottom:true, left:true, theme:true, themeRate:15, intensity:100,
   edgeSize:8, fadeStart:0, fadeCurve:100, contrast:100, flicker:20, blending:0,
-  zones:32,layers:2,resolution:25, energy:false, bars:false, themeSaturation:100, themeBrightness:100
+  zones:32,layers:2,resolution:25, fullscreenGlow:false, energy:false, bars:false, themeSaturation:100, themeBrightness:100
 };
 type LightOptions=typeof lightDefaults;
 type LightKey=keyof LightOptions;
